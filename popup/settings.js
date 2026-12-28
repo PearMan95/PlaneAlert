@@ -2,6 +2,7 @@
 // showSaved() is beschikbaar via popup.js
 // v1.6.0: nieuwe "🎯 Catching" kaart met 'removeAlertOnCatch' (default uit),
 //         meegenomen in backup export/import
+// v1.5.2: testmelding speelt nu het ingestelde geluid af via background.js
 // v1.5.1: "Hide LADD aircraft" toggle hersteld (per ongeluk verwijderd in v1.5.0),
 //         incl. 'hideLadd' in backup export/import
 // v1.5.0: nieuwe 12h/24h tijdformaat-toggle in de Units-kaart (los van browser/OS-locale),
@@ -690,6 +691,9 @@ async function initSettings() {
       message: parts.join(' · ') || '—',
       buttons: [{ title: '🗺️ View on map' }]
     });
+
+    // Geluid via background.js, zodat de test exact klinkt als een echte melding
+    chrome.runtime.sendMessage({ type: 'playTestSound' }).catch(() => {});
   });
 }
 

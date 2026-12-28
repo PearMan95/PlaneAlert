@@ -1,6 +1,7 @@
 // background.js v1.5.0 — runs in the background and polls the API
 // v1.5.0: vangen via de notificatie verwijdert de exacte registration/icao-alert als
 //         'removeAlertOnCatch' aan staat; registratie zit nu in het notificatie-id
+// v1.4.2: testmelding speelt nu ook geluid af (playTestSound), via dezelfde functie als echte meldingen
 // v1.4.1: isLadd() verplaatst naar shared.js en gebruikt nu DB_FLAGS.ladd i.p.v. het losse getal 8
 // v1.4.0: historyLimit instelbaar (default 100, uit storage i.p.v. hardcoded);
 //         recordStats() airline-telling nu consistent met matchesAlert() in shared.js
@@ -35,6 +36,13 @@ async function playAlertSound(sound, volume) {
   } catch (err) {
     console.warn('[FlightAlert] Could not play sound:', err);
   }
+}
+
+// Speelt het ingestelde geluid af; gebruikt door echte meldingen en de testmelding
+async function playConfiguredAlertSound() {
+  const { alertSound = 'ping', alertVolume = 0.5 } =
+    await chrome.storage.local.get(['alertSound', 'alertVolume']);
+  await playAlertSound(alertSound, alertVolume);
 }
 
 const API_BASE = 'https://api.airplanes.live/v2/point';
@@ -74,6 +82,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       .then((result) => sendResponse(result))
       .catch((err) => sendResponse({ ok: false, status: 'error', message: err.message }));
     return true; // houdt het message-kanaal open voor het async antwoord
+  }
+  if (msg.type === 'playTestSound') {
+    playConfiguredAlertSound();
   }
   if (msg.type === 'setEnabled') {
     if (msg.enabled) {
@@ -202,9 +213,7 @@ async function pollAircraft() {
       });
     }
 
-    const { alertSound = 'ping', alertVolume = 0.5 } =
-      await chrome.storage.local.get(['alertSound', 'alertVolume']);
-    await playAlertSound(alertSound, alertVolume);
+    await playConfiguredAlertSound();
 
     const callsign = show.reg ? (ac.r || ac.flight?.trim() || ac.hex) : (ac.flight?.trim() || ac.r || ac.hex);
     const imperial = config.units === 'imperial';
