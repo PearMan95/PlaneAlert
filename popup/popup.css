@@ -398,6 +398,8 @@ input::placeholder { color: #3a4560; }
   line-height: 1.6;
 }
 
+.live-error { margin-bottom: 10px; }
+
 .empty-state { text-align: center; color: var(--muted-dark); padding: 20px; font-size: 12px; line-height: 1.7; }
 
 /* ─── ALERTS TAB ───────────────────────────────────────────────────────────── */
@@ -732,6 +734,8 @@ input::placeholder { color: #3a4560; }
 .stats-toggle-btn:hover { background: #101a38; }
 
 .stats-chevron { font-size: 10px; transition: transform 0.2s; color: var(--muted-dark); }
+
+.stats-reset-option { padding: 8px 12px 10px; background: #080f25; }
 
 .stats-panel-inner { padding: 10px 12px 4px; background: #080f25; }
 
