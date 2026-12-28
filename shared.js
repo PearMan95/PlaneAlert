@@ -1,4 +1,5 @@
-// shared.js v1.2.0 — gedeelde logica tussen background.js en popup scripts
+// shared.js v1.3.0 — gedeelde logica tussen background.js en popup scripts
+// v1.3.0: alertsAfterCatch() toegevoegd, bepaalt welke alerts overblijven na een vangst
 // v1.2.0: isLadd() toegevoegd (verplaatst uit background.js), gebruikt door background.js en live.js
 // v1.1.0: airline-matching valideert nu dat ac.flight eruitziet als een echte vluchtcode
 //         (3 letters + cijfer), zodat registraties in het flight-veld (GA/militair) geen
@@ -55,4 +56,21 @@ function matchesAlert(ac, alert) {
     default:
       return false;
   }
+}
+
+// ─── ALERTS OPRUIMEN NA EEN VANGST ─────────────────────────────────────────
+
+// Alleen deze types horen bij precies één vliegtuig. Alle andere types
+// (flight, type, airline, dbflag) kunnen meerdere vliegtuigen raken.
+const SINGLE_AIRCRAFT_ALERT_TYPES = ['registration', 'icao'];
+
+/**
+ * Geeft de alerts terug die overblijven nadat een vliegtuig is gevangen.
+ * @param {object[]} alerts - Alle alerts
+ * @param {object}   ac     - Het gevangen vliegtuig, met .hex en (indien bekend) .r
+ * @returns {object[]}
+ */
+function alertsAfterCatch(alerts, ac) {
+  return alerts.filter(alert =>
+    !(SINGLE_AIRCRAFT_ALERT_TYPES.includes(alert.type) && matchesAlert(ac, alert)));
 }

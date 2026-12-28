@@ -1,4 +1,5 @@
-// live.js v1.5.1 — injecteert Live tab HTML en beheert vliegtuigenlijst, filters, detail dropdown
+// live.js v1.6.0 — injecteert Live tab HTML en beheert vliegtuigenlijst, filters, detail dropdown
+// v1.6.0: vangen verwijdert de exacte registration/icao-alert als 'removeAlertOnCatch' aan staat
 // v1.5.1: isMatch() respecteert nu de instelling "Hide LADD aircraft", net als de notificaties
 // v1.5.0: geen eigen fetch meer naar de API. loadLive() vraagt background.js om te pollen via
 //         pollNow (requestPoll), zodat er maar één fetch-pad naar airplanes.live is en de
@@ -579,17 +580,26 @@ async function buildDropdownContent(dropdown, ac, units) {
 
   catchBtn.addEventListener('click', async (e) => {
     e.stopPropagation();
-    const { caughtAircraft: current = [], caughtAircraftLabels: currentLabels = {} } =
-      await chrome.storage.local.get(['caughtAircraft', 'caughtAircraftLabels']);
+    const { caughtAircraft: current = [], caughtAircraftLabels: currentLabels = {}, alerts = [], removeAlertOnCatch = false } =
+      await chrome.storage.local.get(['caughtAircraft', 'caughtAircraftLabels', 'alerts', 'removeAlertOnCatch']);
+    const update = { caughtAircraft: current, caughtAircraftLabels: currentLabels };
     const idx = current.indexOf(ac.hex);
     if (idx === -1) {
       current.push(ac.hex);
       currentLabels[ac.hex] = buildCaughtLabel(ac);
+      if (removeAlertOnCatch) {
+        const remaining = alertsAfterCatch(alerts, ac);
+        if (remaining.length < alerts.length) update.alerts = remaining;
+      }
     } else {
       current.splice(idx, 1);
       delete currentLabels[ac.hex];
     }
-    await chrome.storage.local.set({ caughtAircraft: current, caughtAircraftLabels: currentLabels });
+    await chrome.storage.local.set(update);
+    if (update.alerts) {
+      renderAlerts(update.alerts);
+      showSaved('Caught, alert removed');
+    }
     currentDetailHex = null;
     renderAircraftList();
   });
