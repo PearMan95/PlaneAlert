@@ -263,8 +263,11 @@ function setupLiveEvents() {
 
     if (changes.cachedAircraft) {
       lastAcData = changes.cachedAircraft.newValue || [];
-      hideLiveError();
     }
+
+    // Alleen een geslaagde poll werkt lastPoll bij. cachedAircraft meldt geen
+    // wijziging als de lijst gelijk is gebleven.
+    if (changes.lastPoll) hideLiveError();
 
     if (!changes.units && !changes.alerts && !changes.caughtAircraft && !changes.notifShow && !changes.hideLadd && !changes.cachedAircraft) return;
 
@@ -635,8 +638,8 @@ function showLiveError(result, lastPoll) {
     : `Could not reach the API: ${result.message || 'Unknown error'}`;
   const minutes = Math.floor((Date.now() - lastPoll) / 60000);
   const age = !lastPoll ? '' : minutes < 1
-    ? ' Showing data from less than a minute ago.'
-    : ` Showing data from ${minutes} min ago.`;
+    ? ' (showing data from less than a minute ago)'
+    : ` (showing data from ${minutes} min ago)`;
 
   const el = document.getElementById('liveError');
   el.textContent = reason + age;
