@@ -1,6 +1,7 @@
 // background.js v1.5.0 — runs in the background and polls the API
 // v1.5.0: vangen via de notificatie verwijdert de exacte registration/icao-alert als
 //         'removeAlertOnCatch' aan staat; registratie zit nu in het notificatie-id
+// v1.4.1: isLadd() verplaatst naar shared.js en gebruikt nu DB_FLAGS.ladd i.p.v. het losse getal 8
 // v1.4.0: historyLimit instelbaar (default 100, uit storage i.p.v. hardcoded);
 //         recordStats() airline-telling nu consistent met matchesAlert() in shared.js
 //         (3 letters + cijfer vereist, sluit registraties in flight-veld uit)
@@ -336,10 +337,6 @@ function kmToNM(km) {
 
 function isOnGround(ac) {
   return ac.alt_baro === 'ground' || ac.alt_baro === 0 || ac.onGnd === true;
-}
-
-function isLadd(ac) {
-  return ((ac.dbFlags || 0) & 8) !== 0;
 }
 
 async function getConfig() {

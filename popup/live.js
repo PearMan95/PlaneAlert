@@ -1,5 +1,6 @@
 // live.js v1.6.0 — injecteert Live tab HTML en beheert vliegtuigenlijst, filters, detail dropdown
 // v1.6.0: vangen verwijdert de exacte registration/icao-alert als 'removeAlertOnCatch' aan staat
+// v1.5.1: isMatch() respecteert nu de instelling "Hide LADD aircraft", net als de notificaties
 // v1.5.0: geen eigen fetch meer naar de API. loadLive() vraagt background.js om te pollen via
 //         pollNow (requestPoll), zodat er maar één fetch-pad naar airplanes.live is en de
 //         race tussen background.js en live.js op cachedAircraft/lastPoll is opgelost.
@@ -254,7 +255,7 @@ function setupLiveEvents() {
       lastAcData = changes.cachedAircraft.newValue || [];
     }
 
-    if (!changes.units && !changes.alerts && !changes.caughtAircraft && !changes.notifShow && !changes.cachedAircraft) return;
+    if (!changes.units && !changes.alerts && !changes.caughtAircraft && !changes.notifShow && !changes.hideLadd && !changes.cachedAircraft) return;
 
     if (changes.units) {
       const newUnits = changes.units.newValue || 'metric';
@@ -329,10 +330,10 @@ async function createBellBtn(type, value) {
 
 async function renderAircraftList() {
   if (!liveSettingsCache) {
-    const data = await chrome.storage.local.get(['lat', 'lon', 'alerts', 'caughtAircraft', 'units', 'notifShow']);
+    const data = await chrome.storage.local.get(['lat', 'lon', 'alerts', 'caughtAircraft', 'units', 'notifShow', 'hideLadd']);
     liveSettingsCache = data;
   }
-  const { lat, lon, alerts = [], caughtAircraft = [], units = 'metric', notifShow = {} } = liveSettingsCache;
+  const { lat, lon, alerts = [], caughtAircraft = [], units = 'metric', notifShow = {}, hideLadd = false } = liveSettingsCache;
   const showReg = notifShow.reg === true;
 
   const list          = document.getElementById('acList');
@@ -346,6 +347,7 @@ async function renderAircraftList() {
 
   function isMatch(ac) {
     if (isCaught(ac)) return false;
+    if (hideLadd && isLadd(ac)) return false;
     return alerts.some(alert => alert.active && matchesAlert(ac, alert));
   }
 

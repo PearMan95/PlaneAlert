@@ -1,5 +1,6 @@
 // shared.js v1.3.0 — gedeelde logica tussen background.js en popup scripts
 // v1.3.0: alertsAfterCatch() toegevoegd, bepaalt welke alerts overblijven na een vangst
+// v1.2.0: isLadd() toegevoegd (verplaatst uit background.js), gebruikt door background.js en live.js
 // v1.1.0: airline-matching valideert nu dat ac.flight eruitziet als een echte vluchtcode
 //         (3 letters + cijfer), zodat registraties in het flight-veld (GA/militair) geen
 //         valse airline-matches meer geven.
@@ -12,6 +13,10 @@ const DB_FLAGS = {
   pia:         4,
   ladd:        8
 };
+
+function isLadd(ac) {
+  return ((ac.dbFlags || 0) & DB_FLAGS.ladd) !== 0;
+}
 
 // ─── MATCH LOGICA ──────────────────────────────────────────────────────────
 
