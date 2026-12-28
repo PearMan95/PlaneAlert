@@ -1,4 +1,5 @@
-// live.js v1.6.1 — injecteert Live tab HTML en beheert vliegtuigenlijst, filters, detail dropdown
+// live.js v1.7.0 — injecteert Live tab HTML en beheert vliegtuigenlijst, filters, detail dropdown
+// v1.7.0: mislukt verversen toont altijd een foutmelding, ook als er nog oude data staat
 // v1.6.1: geen dubbele rijen meer als renders elkaar overlappen, auto-refresh start niet meer
 //         buiten de Live tab en gaat door na een mislukte eerste poll, onbekende hoogte
 //         toont '—' i.p.v. 'GND', foutmelding als tekst i.p.v. HTML
@@ -21,6 +22,7 @@ function initLiveTab() {
       <button class="refresh-btn" id="btnRefresh">↻ Refresh</button>
       <span class="auto-refresh-countdown" id="autoRefreshCountdown"></span>
     </div>
+    <div class="error-message live-error" id="liveError" style="display:none"></div>
     <div class="live-stats">
       <div class="stat-card">
         <div class="label">In range</div>
@@ -261,6 +263,7 @@ function setupLiveEvents() {
 
     if (changes.cachedAircraft) {
       lastAcData = changes.cachedAircraft.newValue || [];
+      hideLiveError();
     }
 
     if (!changes.units && !changes.alerts && !changes.caughtAircraft && !changes.notifShow && !changes.hideLadd && !changes.cachedAircraft) return;
@@ -624,6 +627,26 @@ async function buildDropdownContent(dropdown, ac, units) {
   dropdown.appendChild(catchBtn);
 }
 
+// ─── FOUTMELDING ───────────────────────────────────────────────────────────
+
+function showLiveError(result, lastPoll) {
+  const reason = result.status === 'rate_limited'
+    ? 'API rate limit reached (429). Wait a minute and try again.'
+    : `Could not reach the API: ${result.message || 'Unknown error'}`;
+  const minutes = Math.floor((Date.now() - lastPoll) / 60000);
+  const age = !lastPoll ? '' : minutes < 1
+    ? ' Showing data from less than a minute ago.'
+    : ` Showing data from ${minutes} min ago.`;
+
+  const el = document.getElementById('liveError');
+  el.textContent = reason + age;
+  el.style.display = '';
+}
+
+function hideLiveError() {
+  document.getElementById('liveError').style.display = 'none';
+}
+
 // ─── LADEN ─────────────────────────────────────────────────────────────────
 // Geen eigen fetch meer naar airplanes.live. requestPoll() stuurt een pollNow-
 // bericht naar background.js, dat de enige fetch doet en naar storage schrijft.
@@ -688,27 +711,23 @@ async function loadLive(forceNew = false) {
   const result = await requestPoll();
 
   if (!result.ok) {
-    if (result.status === 'rate_limited') {
-      if (!cachedAircraft) {
-        list.innerHTML = `<div class="error-message">API rate limit reached (429).<br>Wait a minute and try again.</div>`;
-      }
-    } else if (result.status === 'no_location') {
+    if (result.status === 'no_location') {
       list.innerHTML = '<div class="empty-state">Set your location first via ⚙️ Settings.</div>';
     } else if (result.status === 'disabled') {
       if (!cachedAircraft) {
         list.innerHTML = '<div class="empty-state">Plane Alert is paused. Toggle on to fetch live data.</div>';
       }
-    } else if (!cachedAircraft) {
-      const errorEl = document.createElement('div');
-      errorEl.className = 'error-message';
-      errorEl.textContent = `Could not reach the API: ${result.message || 'Unknown error'}`;
-      list.replaceChildren(errorEl);
+    } else {
+      if (!cachedAircraft) list.innerHTML = '';
+      const { lastPoll: dataFrom } = await chrome.storage.local.get('lastPoll');
+      showLiveError(result, cachedAircraft && dataFrom);
+      // Bij een tijdelijke fout blijven proberen
+      startAutoRefresh();
     }
-    // Bij een tijdelijke fout blijven proberen
-    if (result.status === 'rate_limited' || result.status === 'error') startAutoRefresh();
     return;
   }
 
+  hideLiveError();
   const fresh = await chrome.storage.local.get(['cachedAircraft']);
   lastAcData = fresh.cachedAircraft || [];
   renderAircraftList();

@@ -398,6 +398,8 @@ input::placeholder { color: #3a4560; }
   line-height: 1.6;
 }
 
+.live-error { margin-bottom: 10px; }
+
 .empty-state { text-align: center; color: var(--muted-dark); padding: 20px; font-size: 12px; line-height: 1.7; }
 
 /* ─── ALERTS TAB ───────────────────────────────────────────────────────────── */
