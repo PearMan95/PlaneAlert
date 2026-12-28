@@ -1,5 +1,6 @@
-// settings.js v1.5.0 — injecteert Settings tab HTML en beheert alle instellingen
+// settings.js v1.5.2 — injecteert Settings tab HTML en beheert alle instellingen
 // showSaved() is beschikbaar via popup.js
+// v1.5.2: testmelding speelt nu het ingestelde geluid af via background.js
 // v1.5.0: nieuwe 12h/24h tijdformaat-toggle in de Units-kaart (los van browser/OS-locale),
 //         default 24h, opgeslagen als 'timeFormat' en meegenomen in backup export/import
 // v1.4.0: nieuwe "🕓 History" kaart voor instelbare history-limiet (50/100/200/500)

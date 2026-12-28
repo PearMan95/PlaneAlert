@@ -1,4 +1,5 @@
-// background.js v1.4.0 — runs in the background and polls the API
+// background.js v1.4.2 — runs in the background and polls the API
+// v1.4.2: testmelding speelt nu ook geluid af (playTestSound), via dezelfde functie als echte meldingen
 // v1.4.0: historyLimit instelbaar (default 100, uit storage i.p.v. hardcoded);
 //         recordStats() airline-telling nu consistent met matchesAlert() in shared.js
 //         (3 letters + cijfer vereist, sluit registraties in flight-veld uit)
