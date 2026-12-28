@@ -64,7 +64,7 @@
           <div class="help-row"><span class="help-key">Refresh</span><span>Fetches a fresh snapshot. Has a 20-second cooldown to avoid rate limits. Cached data is shown immediately on open.</span></div>
           <div class="help-row"><span class="help-key">Sort</span><span>Order by distance, altitude, speed, or callsign A-Z</span></div>
           <div class="help-row"><span class="help-key">Matching only</span><span>Hide aircraft that don't match any active alert</span></div>
-          <div class="help-row"><span class="help-key">Airborne only</span><span>Temporarily hides ground traffic in the Live tab only. Does not affect notifications.</span></div>
+          <div class="help-row"><span class="help-key">Airborne only</span><span>Hides aircraft on the ground in the Live tab list. Notifications always ignore ground traffic, whatever you choose here.</span></div>
           <div class="help-row"><span class="help-key">Min. altitude</span><span>Only show aircraft above a set altitude</span></div>
           <div class="help-row"><span class="help-key">Detail dropdown</span><span>Click any aircraft to expand its details inline: registration, type, altitude, speed, route, squawk and heading. Click again to collapse.</span></div>
           <div class="help-row"><span class="help-key">🔔 / 🔕 buttons</span><span>Each detail dropdown shows a bell button next to the registration and aircraft type. 🔔 means an alert is active for that value — click to remove it. 🔕 means no alert exists — click to add one instantly without going to the Alerts tab.</span></div>
@@ -74,23 +74,24 @@
 
       <div class="help-section">
         <div class="help-title">History tab</div>
-        <p>Every notification that fires is logged here with callsign, timestamp and flight details. The last 100 entries are stored. Use the <strong>Clear</strong> button to wipe the history. <strong>Click any entry</strong> to open that aircraft on the map.</p>
+        <p>Every notification that fires is logged here with callsign, timestamp and flight details. The last 100 entries are stored by default; you can change this limit in Settings. Use the <strong>Clear</strong> button to wipe the history. <strong>Click any entry</strong> to open that aircraft on the map.</p>
+        <p style="margin-top:6px">The <strong>📊 Statistics</strong> dropdown shows your total notifications, first detection, and most seen aircraft types and airlines.</p>
         <p style="margin-top:6px">The <strong>🎯 Caught aircraft</strong> dropdown shows all aircraft you have marked as caught, with their callsign and registration. You can release individual aircraft or clear the entire list.</p>
       </div>
 
       <div class="help-section">
         <div class="help-title">Settings</div>
         <div class="help-table">
-          <div class="help-row"><span class="help-key">Radius</span><span>Choose 25, 50 or 100 km (or nm in imperial mode), or set a custom value with the slider</span></div>
-          <div class="help-row"><span class="help-key">Hide ground traffic</span><span>Global setting — suppresses both notifications and Live tab entries for aircraft on the ground</span></div>
+          <div class="help-row"><span class="help-key">Radius</span><span>Choose 25, 50 or 100 km, or set a custom value with the slider. In imperial mode the same distances are shown in nm.</span></div>
           <div class="help-row"><span class="help-key">Units</span><span>Switch between metric (km · m · km/h) and imperial (nm · ft · kts). Affects the Live tab, detail dropdown, and notifications.</span></div>
+          <div class="help-row"><span class="help-key">Time format</span><span>Choose 24-hour (default) or 12-hour time for the timestamps in the History tab</span></div>
           <div class="help-row"><span class="help-key">Notifications</span><span>Toggle desktop notifications on or off. Polling continues either way.</span></div>
           <div class="help-row"><span class="help-key">Hide LADD aircraft</span><span>Skip aircraft whose operator has opted out of tracking (LADD) when matching alerts. Off by default.</span></div>
           <div class="help-row"><span class="help-key">Sound</span><span>Choose an alert sound and volume. A preview plays when you select a sound.</span></div>
           <div class="help-row"><span class="help-key">Content</span><span>Choose which details appear in each notification: aircraft type, altitude, speed, route and/or direction</span></div>
           <div class="help-row"><span class="help-key">Startup tab</span><span>Choose which tab opens when you launch the extension. Set it to a fixed tab or to <em>Last used</em> to always return to where you left off.</span></div>
           <div class="help-row"><span class="help-key">History</span><span>Choose how many notifications are kept in history: 50, 100 (default), 200 or 500. Lowering the limit immediately trims existing history.</span></div>
-          <div class="help-row"><span class="help-key">Backup</span><span>Export all settings (alerts, location, radius, notification preferences) to a JSON file. Import restores everything at once. Old alerts-only backups are still supported. Note: notification history is not included in exports.</span></div>
+          <div class="help-row"><span class="help-key">Backup</span><span>Export all settings (such as alerts, location, radius and notification preferences), caught aircraft and statistics to a JSON file. Import restores everything at once. Old alerts-only backups are still supported. Note: notification history is not included in exports.</span></div>
         </div>
       </div>
 
@@ -121,7 +122,7 @@
 <div class="panels-wrapper">
   <div class="disabled-overlay" id="disabledOverlay">
     <div class="disabled-overlay-icon">✈️</div>
-    <div class="disabled-overlay-text">Plane Alert is paused.<br>Toggle on to resume tracking.</div>
+    <div class="disabled-overlay-text">Live tracking is paused.<br>Toggle on to resume.</div>
   </div>
 
   <div class="panel active" id="tab-alerts"></div>
