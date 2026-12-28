@@ -638,6 +638,9 @@ async function initSettings() {
       message: parts.join(' · ') || '—',
       buttons: [{ title: '🗺️ View on map' }]
     });
+
+    // Geluid via background.js, zodat de test exact klinkt als een echte melding
+    chrome.runtime.sendMessage({ type: 'playTestSound' }).catch(() => {});
   });
 }
 

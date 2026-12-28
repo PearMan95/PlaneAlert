@@ -34,6 +34,13 @@ async function playAlertSound(sound, volume) {
   }
 }
 
+// Speelt het ingestelde geluid af; gebruikt door echte meldingen en de testmelding
+async function playConfiguredAlertSound() {
+  const { alertSound = 'ping', alertVolume = 0.5 } =
+    await chrome.storage.local.get(['alertSound', 'alertVolume']);
+  await playAlertSound(alertSound, alertVolume);
+}
+
 const API_BASE = 'https://api.airplanes.live/v2/point';
 const POLL_INTERVAL_MINUTES = 1;
 
@@ -71,6 +78,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       .then((result) => sendResponse(result))
       .catch((err) => sendResponse({ ok: false, status: 'error', message: err.message }));
     return true; // houdt het message-kanaal open voor het async antwoord
+  }
+  if (msg.type === 'playTestSound') {
+    playConfiguredAlertSound();
   }
   if (msg.type === 'setEnabled') {
     if (msg.enabled) {
@@ -197,9 +207,7 @@ async function pollAircraft() {
       });
     }
 
-    const { alertSound = 'ping', alertVolume = 0.5 } =
-      await chrome.storage.local.get(['alertSound', 'alertVolume']);
-    await playAlertSound(alertSound, alertVolume);
+    await playConfiguredAlertSound();
 
     const callsign = show.reg ? (ac.r || ac.flight?.trim() || ac.hex) : (ac.flight?.trim() || ac.r || ac.hex);
     const imperial = config.units === 'imperial';
