@@ -1,4 +1,7 @@
-// live.js v1.6.0 — injecteert Live tab HTML en beheert vliegtuigenlijst, filters, detail dropdown
+// live.js v1.6.1 — injecteert Live tab HTML en beheert vliegtuigenlijst, filters, detail dropdown
+// v1.6.1: geen dubbele rijen meer als renders elkaar overlappen, auto-refresh start niet meer
+//         buiten de Live tab en gaat door na een mislukte eerste poll, onbekende hoogte
+//         toont '—' i.p.v. 'GND', foutmelding als tekst i.p.v. HTML
 // v1.6.0: vangen verwijdert de exacte registration/icao-alert als 'removeAlertOnCatch' aan staat
 // v1.5.1: isMatch() respecteert nu de instelling "Hide LADD aircraft", net als de notificaties
 // v1.5.0: geen eigen fetch meer naar de API. loadLive() vraagt background.js om te pollen via
@@ -73,9 +76,10 @@ let filterAirborne       = false;
 let minAltitude          = 0;
 let searchQuery          = '';
 let liveSettingsCache    = null;
-let autoRefreshTimer     = null;
 let autoRefreshCountdown = null;
 let renderDebounceTimer  = null;
+let renderId             = 0;
+let cooldownTimer        = null;
 
 // ─── BACKGROUND POLL AANVRAGEN ──────────────────────────────────────────────
 // Enige manier waarop de Live tab nieuwe data opvraagt. Geen eigen fetch meer;
@@ -97,6 +101,8 @@ function requestPoll() {
 
 function startAutoRefresh() {
   stopAutoRefresh();
+  // De gebruiker kan tijdens het laden al naar een andere tab zijn gegaan
+  if (currentTab !== 'live') return;
   let remaining = AUTO_REFRESH_MS / 1000;
 
   function tick() {
@@ -116,7 +122,6 @@ function startAutoRefresh() {
 }
 
 function stopAutoRefresh() {
-  if (autoRefreshTimer)     { clearInterval(autoRefreshTimer);  autoRefreshTimer = null; }
   if (autoRefreshCountdown) { clearTimeout(autoRefreshCountdown); autoRefreshCountdown = null; }
   const el = document.getElementById('autoRefreshCountdown');
   if (el) el.textContent = '';
@@ -134,12 +139,14 @@ function buildCaughtLabel(ac) {
 // ─── UNIT CONVERSIE ────────────────────────────────────────────────────────
 
 function fmtAlt(feet, units) {
+  if (feet == null) return '—';
   if (!feet || feet === 'ground') return 'GND';
   if (units === 'imperial') return `${Math.round(feet / 100) * 100} ft`;
   return `${Math.round(feet * 0.3048 / 100) * 100} m`;
 }
 
 function fmtAltExact(feet, units) {
+  if (feet == null) return '—';
   if (!feet || feet === 'ground') return 'Ground';
   if (units === 'imperial') return `${Math.round(feet).toLocaleString()} ft`;
   return `${Math.round(feet * 0.3048).toLocaleString()} m`;
@@ -193,12 +200,13 @@ function setupLiveEvents() {
     const wait = COOLDOWN_MS - (now - lastManualLoad);
     const btn  = document.getElementById('btnRefresh');
     if (wait > 0) {
+      clearInterval(cooldownTimer);
       let remaining = Math.ceil(wait / 1000);
       btn.textContent = `↻ Wait ${remaining}s`;
-      const interval = setInterval(() => {
+      cooldownTimer = setInterval(() => {
         remaining--;
         if (remaining <= 0) {
-          clearInterval(interval);
+          clearInterval(cooldownTimer);
           btn.textContent = '↻ Refresh';
         } else {
           btn.textContent = `↻ Wait ${remaining}s`;
@@ -329,8 +337,11 @@ async function createBellBtn(type, value) {
 // ─── RENDER LIJST ──────────────────────────────────────────────────────────
 
 async function renderAircraftList() {
+  const thisRender = ++renderId;
   if (!liveSettingsCache) {
     const data = await chrome.storage.local.get(['lat', 'lon', 'alerts', 'caughtAircraft', 'units', 'notifShow', 'hideLadd']);
+    // Is er intussen een nieuwere render gestart, dan doet die het werk
+    if (thisRender !== renderId) return;
     liveSettingsCache = data;
   }
   const { lat, lon, alerts = [], caughtAircraft = [], units = 'metric', notifShow = {}, hideLadd = false } = liveSettingsCache;
@@ -403,7 +414,8 @@ async function renderAircraftList() {
 
   const wasOpen = currentDetailHex;
 
-  list.innerHTML = '';
+  // Eerst los opbouwen en dan in één keer plaatsen
+  const rows = document.createDocumentFragment();
   for (const ac of aircraft) {
     const match    = isMatch(ac);
     const caught   = isCaught(ac);
@@ -481,6 +493,7 @@ async function renderAircraftList() {
 
     if (isOpen) {
       await buildDropdownContent(dropdown, ac, units);
+      if (thisRender !== renderId) return;
     }
 
     item.addEventListener('click', async () => {
@@ -511,8 +524,9 @@ async function renderAircraftList() {
 
     wrapper.appendChild(item);
     wrapper.appendChild(dropdown);
-    list.appendChild(wrapper);
+    rows.appendChild(wrapper);
   }
+  list.replaceChildren(rows);
 }
 
 // ─── DROPDOWN CONTENT ──────────────────────────────────────────────────────
@@ -685,8 +699,13 @@ async function loadLive(forceNew = false) {
         list.innerHTML = '<div class="empty-state">Plane Alert is paused. Toggle on to fetch live data.</div>';
       }
     } else if (!cachedAircraft) {
-      list.innerHTML = `<div class="error-message">Could not reach the API:<br>${result.message || 'Unknown error'}</div>`;
+      const errorEl = document.createElement('div');
+      errorEl.className = 'error-message';
+      errorEl.textContent = `Could not reach the API: ${result.message || 'Unknown error'}`;
+      list.replaceChildren(errorEl);
     }
+    // Bij een tijdelijke fout blijven proberen
+    if (result.status === 'rate_limited' || result.status === 'error') startAutoRefresh();
     return;
   }
 
