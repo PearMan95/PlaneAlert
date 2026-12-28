@@ -1,4 +1,7 @@
-// background.js v1.5.0 — runs in the background and polls the API
+// background.js v1.5.1 — runs in the background and polls the API
+// v1.5.1: gelijktijdige polls delen nu één verzoek (geen dubbele meldingen of tellingen meer),
+//         een poll die nog loopt bij pauzeren of een locatiewissel wordt niet meer verwerkt,
+//         verzoek heeft een time-out, radius begrensd op het API-maximum, één geluid per poll
 // v1.5.0: vangen via de notificatie verwijdert de exacte registration/icao-alert als
 //         'removeAlertOnCatch' aan staat; registratie zit nu in het notificatie-id
 // v1.4.2: testmelding speelt nu ook geluid af (playTestSound), via dezelfde functie als echte meldingen
@@ -17,7 +20,15 @@
 // ─── OFFSCREEN DOCUMENT ────────────────────────────────────────────────────
 importScripts('shared.js');
 
-async function ensureOffscreenDocument() {
+// Gedeeld tussen gelijktijdige aanroepen: Chrome staat maar één offscreen document toe
+let offscreenReady = null;
+
+function ensureOffscreenDocument() {
+  offscreenReady ??= createOffscreenDocument().finally(() => { offscreenReady = null; });
+  return offscreenReady;
+}
+
+async function createOffscreenDocument() {
   const existing = await chrome.offscreen.hasDocument().catch(() => false);
   if (!existing) {
     await chrome.offscreen.createDocument({
@@ -47,6 +58,8 @@ async function playConfiguredAlertSound() {
 
 const API_BASE = 'https://api.airplanes.live/v2/point';
 const POLL_INTERVAL_MINUTES = 1;
+const FETCH_TIMEOUT_MS = 20000;
+const MAX_RADIUS_NM = 250; // maximum van het /point endpoint van airplanes.live
 
 chrome.runtime.setUninstallURL('https://pearman95.github.io/plane-alert/uninstall.html');
 
@@ -135,23 +148,30 @@ async function recordStats(ac) {
 // Live tab altijd verse data kan opvragen ook zonder dat er alerts zijn ingesteld.
 // Geeft altijd een statusobject terug: { ok: true } of { ok: false, status, message? }
 
-async function pollAircraft() {
-  const { enabled = true } = await chrome.storage.local.get('enabled');
-  if (!enabled) {
+// Loopt er al een poll, dan krijgt elke volgende aanroeper het resultaat daarvan.
+// Twee polls naast elkaar zouden hetzelfde vliegtuig allebei als nieuw zien.
+let activePoll = null;
+
+function pollAircraft() {
+  activePoll ??= runPoll().finally(() => { activePoll = null; });
+  return activePoll;
+}
+
+async function runPoll() {
+  let config = await getConfig();
+  if (config.enabled === false) {
     return { ok: false, status: 'disabled' };
   }
-
-  const config = await getConfig();
   if (!config.lat || !config.lon) {
     return { ok: false, status: 'no_location' };
   }
 
-  const radiusNM = kmToNM(config.radius || 50);
+  const radiusNM = Math.min(kmToNM(config.radius || 50), MAX_RADIUS_NM);
   const url = `${API_BASE}/${config.lat}/${config.lon}/${radiusNM}`;
 
   let data;
   try {
-    const resp = await fetch(url);
+    const resp = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
     if (resp.status === 429) {
       console.warn('[FlightAlert] API rate limit reached (429)');
       return { ok: false, status: 'rate_limited' };
@@ -161,6 +181,16 @@ async function pollAircraft() {
   } catch (err) {
     console.error('[FlightAlert] API error:', err);
     return { ok: false, status: 'error', message: err.message };
+  }
+
+  // Instellingen kunnen tijdens het verzoek zijn gewijzigd
+  const requested = config;
+  config = await getConfig();
+  if (config.enabled === false) {
+    return { ok: false, status: 'disabled' };
+  }
+  if (['lat', 'lon', 'radius'].some(key => config[key] !== requested[key])) {
+    return runPoll();
   }
 
   // Grondverkeer wordt altijd genegeerd voor notificaties. Geen instelling meer voor.
@@ -177,6 +207,7 @@ async function pollAircraft() {
 
   const { inRange = {}, caughtAircraft = [] } = await chrome.storage.local.get(['inRange', 'caughtAircraft']);
   const newInRange = {};
+  let hasNewMatch = false;
 
   for (const ac of aircraft) {
     if (ac.hex && caughtAircraft.includes(ac.hex)) continue;
@@ -190,6 +221,7 @@ async function pollAircraft() {
 
     if (inRange[key]) continue;
 
+    hasNewMatch = true;
     inRange[key] = true;
     await chrome.storage.local.set({ inRange });
 
@@ -212,8 +244,6 @@ async function pollAircraft() {
         buttons: [{ title: '🗺️ View on map' }, { title: '🎯 Mark as caught' }]
       });
     }
-
-    await playConfiguredAlertSound();
 
     const callsign = show.reg ? (ac.r || ac.flight?.trim() || ac.hex) : (ac.flight?.trim() || ac.r || ac.hex);
     const imperial = config.units === 'imperial';
@@ -242,13 +272,15 @@ async function pollAircraft() {
     console.log(`[FlightAlert] New in range: ${ac.flight || ac.hex} for alert "${matchingAlert.label}"`);
   }
 
+  if (hasNewMatch) await playConfiguredAlertSound();
+
   const matchCount = Object.keys(newInRange).length;
   chrome.action.setBadgeText({ text: matchCount > 0 ? String(matchCount) : '' });
   chrome.action.setBadgeBackgroundColor({ color: '#0052cc' });
 
   // cachedAircraft blijft de volledige, ongefilterde lijst (incl. grondverkeer) —
   // de Live tab heeft die ruwe data nodig voor de "In range" en "Airborne" tiles.
-  await chrome.storage.local.set({ inRange: newInRange, lastPoll: now, lastCount: aircraft.length, cachedAircraft: data.ac || [] });
+  await chrome.storage.local.set({ inRange: newInRange, lastPoll: now, cachedAircraft: data.ac || [] });
 
   return { ok: true };
 }
@@ -349,6 +381,6 @@ function isOnGround(ac) {
 }
 
 async function getConfig() {
-  const result = await chrome.storage.local.get(['lat', 'lon', 'radius', 'alerts', 'units','hideLadd']);
+  const result = await chrome.storage.local.get(['enabled', 'lat', 'lon', 'radius', 'alerts', 'units', 'hideLadd']);
   return result;
 }
