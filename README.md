@@ -12,13 +12,13 @@ A Chrome extension that notifies you when a tracked aircraft enters your radius 
 
 - **Custom alerts** — track aircraft by registration, flight number, aircraft type, airline, ICAO hex address, or category (military, interesting, PIA, LADD)
 - **Desktop notifications** — get notified the moment a match enters your radius, with configurable content (altitude, speed, route, direction). Notifications persist in your OS notification centre.
-- **Catch aircraft** — mark an aircraft as caught directly from the notification or the Live tab detail panel. Caught aircraft won't trigger future notifications. Manage your caught list in the History tab.
+- **Catch aircraft** — mark an aircraft as caught directly from the notification or the Live tab detail panel. Caught aircraft won't trigger future notifications. Manage your caught list in the History tab. Optionally, catching an aircraft also removes the registration or ICAO hex alert for exactly that aircraft (Settings → Catching, off by default).
 - **Alert sound** — choose from Ping, Radar, Alert or Chime with adjustable volume (soft, medium, loud)
 - **Live tab** — see all aircraft in your radius in real time, with sorting and filtering options
 - **Detail dropdown** — click any aircraft to expand its details inline: registration, type, altitude, speed, route, squawk and heading. Use the 🔔/🔕 bell buttons to toggle alerts for that registration or type directly from the dropdown.
 - **Notification history** — a log of every triggered alert with callsign, time and flight details. Keeps the last 50, 100 (default), 200 or 500 entries.
 - **Statistics** — total notifications, first detection, and your most seen aircraft types and airlines, in the History tab
-- **Settings** — organised into collapsible cards: Location, Units (including 12-hour or 24-hour time), Notifications, Sound, Startup tab, History, and Backup
+- **Settings** — organised into collapsible cards: Location, Units (including 12-hour or 24-hour time), Notifications, Catching, Sound, Startup tab, History, and Backup
 - **Startup tab** — choose which tab opens on launch, or always return to the last tab you were on
 - **Full backup** — export and import all your settings and alerts as a JSON file
 - **Master toggle** — pause and resume tracking instantly from the header
@@ -65,7 +65,7 @@ Plane Alert polls the airplanes.live API in the background every minute. When an
 
 All data is stored locally on your device. The only external call is to the airplanes.live API, which receives your precise coordinates and radius with each poll.
 
-**What is included in a backup export:** alerts, location, radius, units, time format, notification preferences, sound settings, startup tab, history limit, caught aircraft, and statistics.
+**What is included in a backup export:** alerts, location, radius, units, time format, notification preferences, sound settings, startup tab, history limit, caught aircraft, catch preference, and statistics.
 
 **What is intentionally excluded from backups:** notification history (`notifHistory`). This log is ephemeral by design — it reflects what happened on your device and is not meaningful to restore on another machine or after a reinstall.
 

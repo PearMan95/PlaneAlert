@@ -1,4 +1,6 @@
-// background.js v1.4.2 — runs in the background and polls the API
+// background.js v1.5.0 — runs in the background and polls the API
+// v1.5.0: vangen via de notificatie verwijdert de exacte registration/icao-alert als
+//         'removeAlertOnCatch' aan staat; registratie zit nu in het notificatie-id
 // v1.4.2: testmelding speelt nu ook geluid af (playTestSound), via dezelfde functie als echte meldingen
 // v1.4.1: isLadd() verplaatst naar shared.js en gebruikt nu DB_FLAGS.ladd i.p.v. het losse getal 8
 // v1.4.0: historyLimit instelbaar (default 100, uit storage i.p.v. hardcoded);
@@ -199,7 +201,9 @@ async function pollAircraft() {
     const show = Object.assign({ reg: false, type: true, alt: true, speed: true, route: true, dir: true }, notifShow);
 
     if (notificationsEnabled) {
-      const notifId = `notif_${key}_${now}`;
+      // Registratie zit in het id, zodat de vangknop die nog kent als het
+      // vliegtuig inmiddels uit cachedAircraft is verdwenen.
+      const notifId = `notif_${key}_${now}_${ac.r || ''}`;
       chrome.notifications.create(notifId, {
         type: 'basic',
         iconUrl: 'icons/icon128.png',
@@ -259,8 +263,8 @@ chrome.notifications.onButtonClicked.addListener(async (notifId, btnIdx) => {
     const parts = notifId.split('_');
     if (parts.length >= 3) {
       const hex = parts[1];
-      const { caughtAircraft = [], caughtAircraftLabels = {}, cachedAircraft = [] } =
-        await chrome.storage.local.get(['caughtAircraft', 'caughtAircraftLabels', 'cachedAircraft']);
+      const { caughtAircraft = [], caughtAircraftLabels = {}, cachedAircraft = [], alerts = [], removeAlertOnCatch = false } =
+        await chrome.storage.local.get(['caughtAircraft', 'caughtAircraftLabels', 'cachedAircraft', 'alerts', 'removeAlertOnCatch']);
       if (!caughtAircraft.includes(hex)) {
         caughtAircraft.push(hex);
         const ac = cachedAircraft.find(a => a.hex === hex);
@@ -271,7 +275,11 @@ chrome.notifications.onButtonClicked.addListener(async (notifId, btnIdx) => {
             ? `${callsign} (${reg})`
             : callsign || reg || hex;
         }
-        await chrome.storage.local.set({ caughtAircraft, caughtAircraftLabels });
+        const update = { caughtAircraft, caughtAircraftLabels };
+        if (removeAlertOnCatch) {
+          update.alerts = alertsAfterCatch(alerts, { hex, r: parts[3] || ac?.r });
+        }
+        await chrome.storage.local.set(update);
       }
     }
     chrome.notifications.clear(notifId);

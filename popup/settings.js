@@ -1,5 +1,7 @@
-// settings.js v1.5.2 — injecteert Settings tab HTML en beheert alle instellingen
+// settings.js v1.6.0 — injecteert Settings tab HTML en beheert alle instellingen
 // showSaved() is beschikbaar via popup.js
+// v1.6.0: nieuwe "🎯 Catching" kaart met 'removeAlertOnCatch' (default uit),
+//         meegenomen in backup export/import
 // v1.5.2: testmelding speelt nu het ingestelde geluid af via background.js
 // v1.5.1: "Hide LADD aircraft" toggle hersteld (per ongeluk verwijderd in v1.5.0),
 //         incl. 'hideLadd' in backup export/import
@@ -126,6 +128,23 @@ function initSettingsTab() {
         </div>
 
         <button class="btn-add" id="btnTestNotification" style="background:#1a2a4a;border:1px solid #2a4a8a;color:#60a5fa;margin-top:10px">🔔 Send test notification</button>
+      </div>
+    </div>
+
+    <!-- 🎯 Catching -->
+    <div class="settings-card">
+      <button class="settings-card-toggle" data-target="cardCatching">
+        <span>🎯 Catching</span>
+        <span class="settings-chevron">▼</span>
+      </button>
+      <div class="settings-card-body" id="cardCatching" style="display:none">
+        <div class="settings-toggle-row">
+          <div class="settings-toggle-info">
+            <div class="settings-toggle-label">Remove alert on catch</div>
+            <div class="settings-toggle-sub">Only exact registration and ICAO hex alerts</div>
+          </div>
+          <button class="alert-toggle" id="toggleRemoveAlertOnCatch"></button>
+        </div>
       </div>
     </div>
 
@@ -434,6 +453,17 @@ async function initSettings() {
     showSaved('Notifications');
   });
 
+  // Alert verwijderen na een vangst (default uit)
+  const toggleRemoveAlert = document.getElementById('toggleRemoveAlertOnCatch');
+  const { removeAlertOnCatch = false } = await chrome.storage.local.get('removeAlertOnCatch');
+  toggleRemoveAlert.classList.toggle('on', removeAlertOnCatch);
+  toggleRemoveAlert.addEventListener('click', async () => {
+    const { removeAlertOnCatch: cur = false } = await chrome.storage.local.get('removeAlertOnCatch');
+    await chrome.storage.local.set({ removeAlertOnCatch: !cur });
+    toggleRemoveAlert.classList.toggle('on', !cur);
+    showSaved('Catching');
+  });
+
   // Hide LADD aircraft toggle (default off)
   const { hideLadd = false } = await chrome.storage.local.get('hideLadd');
   const toggleHideLadd = document.getElementById('toggleHideLadd');
@@ -585,7 +615,7 @@ async function initSettings() {
     'notificationsEnabled', 'notifShow',
     'alertSound', 'alertVolume',
     'startupTab', 'lastTab',
-    'caughtAircraft', 'caughtAircraftLabels',
+    'caughtAircraft', 'caughtAircraftLabels', 'removeAlertOnCatch',
     'statsTotalCount', 'statsFirstDetection', 'statsTypeCounts', 'statsAirlineCounts',
     'historyLimit', 'hideLadd'
   ];
