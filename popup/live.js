@@ -1,4 +1,5 @@
-// live.js v1.5.0 — injecteert Live tab HTML en beheert vliegtuigenlijst, filters, detail dropdown
+// live.js v1.6.0 — injecteert Live tab HTML en beheert vliegtuigenlijst, filters, detail dropdown
+// v1.6.0: vangen verwijdert de exacte registration/icao-alert als 'removeAlertOnCatch' aan staat
 // v1.5.0: geen eigen fetch meer naar de API. loadLive() vraagt background.js om te pollen via
 //         pollNow (requestPoll), zodat er maar één fetch-pad naar airplanes.live is en de
 //         race tussen background.js en live.js op cachedAircraft/lastPoll is opgelost.

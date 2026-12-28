@@ -1,4 +1,5 @@
-// shared.js v1.1.0 — gedeelde logica tussen background.js en popup scripts
+// shared.js v1.3.0 — gedeelde logica tussen background.js en popup scripts
+// v1.3.0: alertsAfterCatch() toegevoegd, bepaalt welke alerts overblijven na een vangst
 // v1.1.0: airline-matching valideert nu dat ac.flight eruitziet als een echte vluchtcode
 //         (3 letters + cijfer), zodat registraties in het flight-veld (GA/militair) geen
 //         valse airline-matches meer geven.

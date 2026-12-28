@@ -1,4 +1,6 @@
-// background.js v1.4.0 — runs in the background and polls the API
+// background.js v1.5.0 — runs in the background and polls the API
+// v1.5.0: vangen via de notificatie verwijdert de exacte registration/icao-alert als
+//         'removeAlertOnCatch' aan staat; registratie zit nu in het notificatie-id
 // v1.4.0: historyLimit instelbaar (default 100, uit storage i.p.v. hardcoded);
 //         recordStats() airline-telling nu consistent met matchesAlert() in shared.js
 //         (3 letters + cijfer vereist, sluit registraties in flight-veld uit)
