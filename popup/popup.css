@@ -735,6 +735,8 @@ input::placeholder { color: #3a4560; }
 
 .stats-chevron { font-size: 10px; transition: transform 0.2s; color: var(--muted-dark); }
 
+.stats-reset-option { padding: 8px 12px 10px; background: #080f25; }
+
 .stats-panel-inner { padding: 10px 12px 4px; background: #080f25; }
 
 .stats-meta-row  { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }

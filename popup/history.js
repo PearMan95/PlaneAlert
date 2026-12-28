@@ -1,4 +1,5 @@
-// history.js v1.2.3 — injecteert History tab HTML en beheert notificatiegeschiedenis
+// history.js v1.3.0 — injecteert History tab HTML en beheert notificatiegeschiedenis
+// v1.3.0: schakelaar bij "Reset statistics" om ook de eerste detectie te wissen (standaard uit)
 // v1.2.3: labels in de statistieken worden ge-escaped (komen uit de API of een backup)
 // v1.2.2: tijdweergave in loadHistory() gebruikt nu 'timeFormat' uit storage (12h/24h),
 //         los van de browser/OS-locale
@@ -17,6 +18,13 @@ function initHistoryTab() {
       <div id="statsPanel" style="display:none">
         <div class="stats-panel-inner" id="statsPanelInner">
           <div class="empty-state" style="padding:12px 0">Loading…</div>
+        </div>
+        <div class="settings-toggle-row stats-reset-option">
+          <div class="settings-toggle-info">
+            <div class="settings-toggle-label">Also reset first detection</div>
+            <div class="settings-toggle-sub">Off: the date is kept</div>
+          </div>
+          <button class="alert-toggle" id="toggleResetFirstDetection"></button>
         </div>
         <button class="btn-clear-history" id="btnResetStats" style="width:100%">Reset statistics</button>
       </div>
@@ -96,6 +104,9 @@ function setupHistoryEvents() {
     if (!isOpen) renderStats();
   });
 
+  const toggleFirstDetection = document.getElementById('toggleResetFirstDetection');
+  toggleFirstDetection.addEventListener('click', () => toggleFirstDetection.classList.toggle('on'));
+
   document.getElementById('btnResetStats').addEventListener('click', async () => {
     const btn = document.getElementById('btnResetStats');
     if (btn.dataset.confirm !== '1') {
@@ -111,9 +122,11 @@ function setupHistoryEvents() {
       }, 2500);
       return;
     }
-    await chrome.storage.local.remove([
-      'statsTotalCount', 'statsTypeCounts', 'statsAirlineCounts'
-    ]);
+    const keys = ['statsTotalCount', 'statsTypeCounts', 'statsAirlineCounts'];
+    if (toggleFirstDetection.classList.contains('on')) keys.push('statsFirstDetection');
+    await chrome.storage.local.remove(keys);
+    // Weer uit, zodat een volgende reset de datum niet per ongeluk meeneemt
+    toggleFirstDetection.classList.remove('on');
     btn.dataset.confirm = '';
     btn.textContent = 'Reset statistics';
     btn.style.color = '';
