@@ -63,7 +63,7 @@ Plane Alert polls the airplanes.live API in the background every minute. When an
 
 ## Data & privacy
 
-All data is stored locally on your device. The only external call is to the airplanes.live API, which receives your approximate location and radius with each poll.
+All data is stored locally on your device. The only external call is to the airplanes.live API, which receives your precise coordinates and radius with each poll.
 
 **What is included in a backup export:** alerts, location, radius, units, time format, notification preferences, sound settings, startup tab, history limit, caught aircraft, and statistics.
 

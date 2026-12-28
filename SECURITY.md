@@ -13,7 +13,9 @@ Only the latest release of Plane Alert is actively supported with security updat
 
 If you discover a security vulnerability in Plane Alert, please **do not** open a public GitHub issue.
 
-Instead, report it responsibly via the [Issues Page](https://github.com/PearMan95/PlaneAlert/issues).
+Instead, report it privately through GitHub's [vulnerability report form](https://github.com/PearMan95/PlaneAlert/security/advisories/new).
+
+If that form is not available to you, open an [issue](https://github.com/PearMan95/PlaneAlert/issues) that only asks for a private way to get in touch. Do not include any details about the vulnerability.
 
 ### What to include
 
