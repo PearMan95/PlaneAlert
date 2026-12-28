@@ -1,5 +1,7 @@
-// settings.js v1.6.0 — injecteert Settings tab HTML en beheert alle instellingen
+// settings.js v1.6.1 — injecteert Settings tab HTML en beheert alle instellingen
 // showSaved() is beschikbaar via popup.js
+// v1.6.1: backup import controleert elke waarde en toont weer een bevestiging, geluidsvoorbeeld
+//         speelt via background.js (eigen kopie van de tonen verwijderd), radius max. 460 km
 // v1.6.0: nieuwe "🎯 Catching" kaart met 'removeAlertOnCatch' (default uit),
 //         meegenomen in backup export/import
 // v1.5.2: testmelding speelt nu het ingestelde geluid af via background.js
@@ -40,7 +42,7 @@ function initSettingsTab() {
             <span style="font-size:10px;color:#3a4560">Custom radius</span>
             <span class="radius-value"><span id="radiusValue">50</span> <span id="radiusUnit">km</span></span>
           </div>
-          <input type="range" id="radiusSlider" min="10" max="500" step="10" value="50">
+          <input type="range" id="radiusSlider" min="10" max="460" step="10" value="50">
         </div>
       </div>
     </div>
@@ -399,6 +401,46 @@ async function loadSettings() {
   });
 }
 
+// ─── BACKUP CONTROLE ───────────────────────────────────────────────────────
+
+const isBoolean     = v => typeof v === 'boolean';
+const isPlainObject = v => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isCount       = v => Number.isInteger(v) && v >= 0;
+const isCountMap    = v => isPlainObject(v) && Object.values(v).every(isCount);
+const isOneOf       = (...options) => v => options.includes(v);
+const isCoordinate  = max => v =>
+  (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && Math.abs(Number(v)) <= max;
+
+function isValidAlert(alert) {
+  return isPlainObject(alert) && Object.hasOwn(typeLabels, alert.type) &&
+    typeof alert.value === 'string' && alert.value.trim() !== '';
+}
+
+// Alle sleutels die in een backup zitten, met de controle bij het importeren
+const BACKUP_VALIDATORS = {
+  alerts:               Array.isArray,
+  lat:                  isCoordinate(90),
+  lon:                  isCoordinate(180),
+  radius:               v => Number.isFinite(v) && v > 0 && v <= 500,
+  units:                isOneOf('metric', 'imperial'),
+  timeFormat:           isOneOf('24h', '12h'),
+  notificationsEnabled: isBoolean,
+  notifShow:            isPlainObject,
+  alertSound:           isOneOf('off', 'ping', 'radar', 'alert', 'chime'),
+  alertVolume:          v => Number.isFinite(v) && v > 0 && v <= 1,
+  startupTab:           isOneOf('last', 'alerts', 'live', 'history', 'settings'),
+  lastTab:              isOneOf('alerts', 'live', 'history', 'settings'),
+  caughtAircraft:       v => Array.isArray(v) && v.every(hex => typeof hex === 'string'),
+  caughtAircraftLabels: isPlainObject,
+  removeAlertOnCatch:   isBoolean,
+  statsTotalCount:      isCount,
+  statsFirstDetection:  v => typeof v === 'string' && !Number.isNaN(Date.parse(v)),
+  statsTypeCounts:      isCountMap,
+  statsAirlineCounts:   isCountMap,
+  historyLimit:         isOneOf(50, 100, 200, 500),
+  hideLadd:             isBoolean
+};
+
 // ─── INSTELLINGEN LADEN (geroepen vanuit popup.js) ─────────────────────────
 
 async function initSettings() {
@@ -504,7 +546,7 @@ async function initSettings() {
       volumeRow.style.opacity       = sound === 'off' ? '0.35' : '1';
       volumeRow.style.pointerEvents = sound === 'off' ? 'none'  : '';
       showSaved('Sound');
-      if (sound !== 'off') previewSound(sound);
+      previewSound();
     });
   });
 
@@ -515,16 +557,11 @@ async function initSettings() {
       document.querySelectorAll('[data-volume]').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       showSaved('Volume');
-      const { alertSound: s = 'ping' } = await chrome.storage.local.get('alertSound');
-      if (s !== 'off') previewSound(s, vol);
+      previewSound();
     });
   });
 
-  document.getElementById('btnPreviewSound').addEventListener('click', async () => {
-    const { alertSound: s = 'ping', alertVolume: v = 0.5 } =
-      await chrome.storage.local.get(['alertSound', 'alertVolume']);
-    if (s !== 'off') previewSound(s, v);
-  });
+  document.getElementById('btnPreviewSound').addEventListener('click', previewSound);
 
   // Notificatie content builder
   const defaultShow = { reg: false, type: true, alt: true, speed: true, route: true, dir: true };
@@ -610,15 +647,7 @@ async function initSettings() {
 
   // ── Backup export / import ───────────────────────────────────────────────
 
-  const BACKUP_KEYS = [
-    'alerts', 'lat', 'lon', 'radius', 'units', 'timeFormat',
-    'notificationsEnabled', 'notifShow',
-    'alertSound', 'alertVolume',
-    'startupTab', 'lastTab',
-    'caughtAircraft', 'caughtAircraftLabels', 'removeAlertOnCatch',
-    'statsTotalCount', 'statsFirstDetection', 'statsTypeCounts', 'statsAirlineCounts',
-    'historyLimit', 'hideLadd'
-  ];
+  const BACKUP_KEYS = Object.keys(BACKUP_VALIDATORS);
 
   document.getElementById('btnExportAlerts').addEventListener('click', async () => {
     const data   = await chrome.storage.local.get(BACKUP_KEYS);
@@ -639,19 +668,25 @@ async function initSettings() {
   document.getElementById('importFileInput').addEventListener('change', async (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    const btn = document.getElementById('btnImportAlerts');
+    let resultText;
     try {
       const backup   = JSON.parse(await file.text());
       const isLegacy = Array.isArray(backup);
       const data     = isLegacy ? { alerts: backup } : backup;
       if (!isLegacy && typeof data !== 'object') throw new Error('Invalid format');
 
+      // Ongeldige waarden overslaan: één kapotte alert zou anders elke poll laten mislukken
       const toStore = {};
       for (const key of BACKUP_KEYS) {
-        if (data[key] !== undefined) toStore[key] = data[key];
+        if (data[key] !== undefined && BACKUP_VALIDATORS[key](data[key])) toStore[key] = data[key];
       }
+      if (toStore.lat === undefined || toStore.lon === undefined) {
+        delete toStore.lat;
+        delete toStore.lon;
+      }
+      if (Object.keys(toStore).length === 0) throw new Error('Invalid format');
       if (toStore.alerts) {
-        toStore.alerts = toStore.alerts.map(a => ({ ...a, id: Date.now().toString() + Math.random() }));
+        toStore.alerts = toStore.alerts.filter(isValidAlert).map(a => ({ ...a, id: Date.now().toString() + Math.random() }));
       }
 
       await chrome.storage.local.set(toStore);
@@ -661,10 +696,13 @@ async function initSettings() {
       }
       await loadSettings();
 
-      btn.textContent = isLegacy ? `✓ ${toStore.alerts?.length ?? 0} alerts` : '✓ Backup loaded';
+      resultText = isLegacy ? `✓ ${toStore.alerts?.length ?? 0} alerts` : '✓ Backup loaded';
     } catch {
-      btn.textContent = '✗ Invalid file';
+      resultText = '✗ Invalid file';
     }
+    // Pas hier opzoeken: loadSettings() bouwt de tab opnieuw op, inclusief deze knop
+    const btn = document.getElementById('btnImportAlerts');
+    btn.textContent = resultText;
     setTimeout(() => { btn.textContent = '⬇️ Import backup'; }, 2500);
     e.target.value = '';
   });
@@ -692,35 +730,14 @@ async function initSettings() {
       buttons: [{ title: '🗺️ View on map' }]
     });
 
-    // Geluid via background.js, zodat de test exact klinkt als een echte melding
-    chrome.runtime.sendMessage({ type: 'playTestSound' }).catch(() => {});
+    previewSound();
   });
 }
 
 // ─── GELUID PREVIEW ────────────────────────────────────────────────────────
 
-function previewSound(sound, volume) {
-  const ctx = new AudioContext();
-  const vol = volume ?? 0.5;
-
-  function tone(freq, start, dur, type = 'sine') {
-    const osc  = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, start);
-    gain.gain.setValueAtTime(vol, start);
-    gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
-    osc.start(start);
-    osc.stop(start + dur + 0.05);
-  }
-
-  const t = ctx.currentTime;
-  switch (sound) {
-    case 'ping':  tone(880, t, 0.4); break;
-    case 'radar': tone(440, t, 0.25); tone(660, t + 0.3, 0.25); break;
-    case 'alert': tone(523, t, 0.15, 'square'); tone(659, t + 0.18, 0.15, 'square'); tone(784, t + 0.30, 0.8); break;
-    case 'chime': tone(523, t, 0.6); tone(659, t + 0.15, 0.6); tone(784, t + 0.30, 0.8); break;
-  }
+// Via background.js, zodat een voorbeeld exact klinkt als een echte melding.
+// Speelt het geluid en volume af die in storage staan.
+function previewSound() {
+  chrome.runtime.sendMessage({ type: 'playTestSound' }).catch(() => {});
 }
