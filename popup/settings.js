@@ -684,10 +684,13 @@ async function initSettings() {
         delete toStore.lat;
         delete toStore.lon;
       }
-      if (Object.keys(toStore).length === 0) throw new Error('Invalid format');
       if (toStore.alerts) {
-        toStore.alerts = toStore.alerts.filter(isValidAlert).map(a => ({ ...a, id: Date.now().toString() + Math.random() }));
+        const valid = toStore.alerts.filter(isValidAlert);
+        // Bestaande alerts niet wissen als er in de backup geen enkele bruikbare staat
+        if (toStore.alerts.length > 0 && valid.length === 0) delete toStore.alerts;
+        else toStore.alerts = valid.map(a => ({ ...a, id: Date.now().toString() + Math.random() }));
       }
+      if (Object.keys(toStore).length === 0) throw new Error('Invalid format');
 
       await chrome.storage.local.set(toStore);
       if (typeof renderAlerts === 'function') {
