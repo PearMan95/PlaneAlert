@@ -1,4 +1,6 @@
-// background.js v1.6.0 — runs in the background and polls the API
+// background.js v1.6.1 — runs in the background and polls the API
+// v1.6.1: het nummertje bij het icoon klopt direct na vangen, vrijgeven, een alertwijziging of
+//         LADD verbergen, in plaats van pas na de volgende poll (updateBadge)
 // v1.6.0: een vliegtuig wordt pas vergeten als het 5 minuten niet is gezien, zodat één gemiste
 //         poll geen nieuwe melding geeft; inRange bewaart daarvoor het tijdstip i.p.v. true
 // v1.5.1: gelijktijdige polls delen nu één verzoek (geen dubbele meldingen of tellingen meer),
@@ -109,6 +111,30 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 });
 
+// ─── NUMMERTJE BIJ HET ICOON ───────────────────────────────────────────────
+
+// Geeft de alert waarvoor dit vliegtuig meetelt als match, of undefined
+function findMatchingAlert(ac, { alerts = [], caughtAircraft = [], hideLadd = false }) {
+  if (!ac.hex || caughtAircraft.includes(ac.hex)) return undefined;
+  if (isOnGround(ac)) return undefined; // grondverkeer geeft nooit een melding
+  if (hideLadd && isLadd(ac)) return undefined;
+  return alerts.find(alert => alert.active && matchesAlert(ac, alert));
+}
+
+// Telt de matches in de laatst opgehaalde vliegtuigen, zonder nieuw API-verzoek
+async function updateBadge() {
+  const { enabled = true, cachedAircraft = [], ...settings } =
+    await chrome.storage.local.get(['enabled', 'cachedAircraft', 'alerts', 'caughtAircraft', 'hideLadd']);
+  const count = enabled ? cachedAircraft.filter(ac => findMatchingAlert(ac, settings)).length : 0;
+  chrome.action.setBadgeText({ text: count > 0 ? String(count) : '' });
+  chrome.action.setBadgeBackgroundColor({ color: '#0052cc' });
+}
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local') return;
+  if (changes.caughtAircraft || changes.alerts || changes.hideLadd) updateBadge();
+});
+
 // ─── STATISTIEKEN BIJHOUDEN ────────────────────────────────────────────────
 
 async function recordStats(ac) {
@@ -191,18 +217,7 @@ async function runPoll() {
     return runPoll();
   }
 
-  // Grondverkeer wordt altijd genegeerd voor notificaties. Geen instelling meer voor.
-  let aircraft = (data.ac || []).filter(ac => !isOnGround(ac));
-
-  // Optionally hide LADD aircraft (setting "Hide LADD aircraft", default off)
-  if (config.hideLadd) {
-    aircraft = aircraft.filter(ac => !isLadd(ac));
-  }
-
-
   const now = Date.now();
-  const alerts = config.alerts || [];
-
   const { inRange = {}, caughtAircraft = [] } = await chrome.storage.local.get(['inRange', 'caughtAircraft']);
 
   // Per hex het tijdstip waarop het vliegtuig voor het laatst een match was.
@@ -213,19 +228,13 @@ async function runPoll() {
     if (now - seenAt <= FORGET_AFTER_MS) lastSeen[hex] = seenAt;
   }
 
-  let matchCount = 0;
   let hasNewMatch = false;
 
-  for (const ac of aircraft) {
-    if (ac.hex && caughtAircraft.includes(ac.hex)) continue;
-
-    const matchingAlert = alerts.find(alert => alert.active && matchesAlert(ac, alert));
+  for (const ac of data.ac || []) {
+    const matchingAlert = findMatchingAlert(ac, { ...config, caughtAircraft });
     if (!matchingAlert) continue;
 
     const key = ac.hex;
-    if (!key) continue;
-    matchCount++;
-
     const isKnown = key in lastSeen;
     lastSeen[key] = now;
     if (isKnown) continue;
@@ -282,12 +291,10 @@ async function runPoll() {
 
   if (hasNewMatch) await playConfiguredAlertSound();
 
-  chrome.action.setBadgeText({ text: matchCount > 0 ? String(matchCount) : '' });
-  chrome.action.setBadgeBackgroundColor({ color: '#0052cc' });
-
   // cachedAircraft blijft de volledige, ongefilterde lijst (incl. grondverkeer) —
   // de Live tab heeft die ruwe data nodig voor de "In range" en "Airborne" tiles.
   await chrome.storage.local.set({ inRange: lastSeen, lastPoll: now, cachedAircraft: data.ac || [] });
+  await updateBadge();
 
   return { ok: true };
 }
