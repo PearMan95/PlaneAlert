@@ -1,4 +1,6 @@
-// alerts.js v1.1.0 — injecteert Alerts tab HTML en beheert alert logica
+// alerts.js v1.1.1 — injecteert Alerts tab HTML en beheert alert logica
+// v1.1.1: Escape annuleert een notitie nu echt, een alert die al bestaat geeft zichtbare feedback
+//         (voor alle types), voorbeeld vluchtnummer is nu de callsign die de API gebruikt
 
 // ─── HTML INJECTIE ──────────────────────────────────────────────────────────
 
@@ -54,7 +56,7 @@ const flagLabels = {
 
 const placeholders = {
   registration: 'e.g. PH-BXA',
-  flight:       'e.g. KL1234',
+  flight:       'e.g. KLM1234',
   type:         'e.g. B744, F16',
   airline:      'e.g. KLM, TRA',
   icao:         'e.g. 484506'
@@ -103,8 +105,8 @@ function setupAlertsEvents() {
     const labelText = isFlag ? flagLabels[value] || value : value;
     const { alerts = [] } = await chrome.storage.local.get('alerts');
 
-    if (isFlag && alerts.some(a => a.type === 'dbflag' && a.value === value)) {
-      document.getElementById('alertValue').placeholder = 'Already added!';
+    if (alerts.some(a => a.type === type && a.value === value)) {
+      showSaved('Already added');
       return;
     }
 
@@ -200,7 +202,10 @@ async function renderAlerts(alerts) {
       el.appendChild(input);
       input.focus();
 
+      let cancelled = false;
+
       async function saveNote() {
+        if (cancelled) return;
         const newNote = input.value.trim();
         const { alerts = [] } = await chrome.storage.local.get('alerts');
         const alert = alerts.find(a => a.id === id);
@@ -214,7 +219,13 @@ async function renderAlerts(alerts) {
       input.addEventListener('blur', saveNote);
       input.addEventListener('keydown', (e) => {
         if (e.key === 'Enter')  { input.blur(); }
-        if (e.key === 'Escape') { setNoteDisplay(el, currentNote); }
+        if (e.key === 'Escape') {
+          // Het invoerveld weghalen geeft ook een blur, die mag niet opslaan.
+          // preventDefault voorkomt dat Chrome de hele popup sluit.
+          e.preventDefault();
+          cancelled = true;
+          setNoteDisplay(el, currentNote);
+        }
       });
     });
   });

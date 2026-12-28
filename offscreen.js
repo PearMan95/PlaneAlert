@@ -1,4 +1,7 @@
-// offscreen.js — speelt geluiden af via Web Audio API
+// offscreen.js v1.0.1 — speelt geluiden af via Web Audio API
+// v1.0.1: hergebruikt één AudioContext i.p.v. een nieuwe per geluid
+
+let audioContext = null;
 
 chrome.runtime.onMessage.addListener((msg) => {
   if (msg.type === 'playSound') {
@@ -7,7 +10,8 @@ chrome.runtime.onMessage.addListener((msg) => {
 });
 
 function playSound(type, volume) {
-  const ctx = new AudioContext();
+  audioContext ??= new AudioContext();
+  const ctx = audioContext;
 
   switch (type) {
     case 'ping':   playPing(ctx, volume);   break;

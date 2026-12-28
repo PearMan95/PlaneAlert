@@ -57,7 +57,7 @@ Open the extension, go to `⚙️ Settings` and click `📍 Detect` to set your 
 
 ## How it works
 
-Plane Alert polls the airplanes.live API in the background every minute. When an aircraft matching one of your active alerts enters your configured radius for the first time, you receive a desktop notification. Aircraft on the ground never trigger a notification. Once the aircraft leaves your radius it is forgotten — so you'll get a fresh notification if it returns.
+Plane Alert polls the airplanes.live API in the background every minute. When an aircraft matching one of your active alerts enters your configured radius for the first time, you receive a desktop notification. Aircraft on the ground never trigger a notification. Once the aircraft has been out of your radius for more than 5 minutes it is forgotten — so you'll get a fresh notification if it returns.
 
 ---
 
