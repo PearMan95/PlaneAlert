@@ -1,5 +1,8 @@
-// settings.js v1.5.0 — injecteert Settings tab HTML en beheert alle instellingen
+// settings.js v1.5.2 — injecteert Settings tab HTML en beheert alle instellingen
 // showSaved() is beschikbaar via popup.js
+// v1.5.2: testmelding speelt nu het ingestelde geluid af via background.js
+// v1.5.1: "Hide LADD aircraft" toggle hersteld (per ongeluk verwijderd in v1.5.0),
+//         incl. 'hideLadd' in backup export/import
 // v1.5.0: nieuwe 12h/24h tijdformaat-toggle in de Units-kaart (los van browser/OS-locale),
 //         default 24h, opgeslagen als 'timeFormat' en meegenomen in backup export/import
 // v1.4.0: nieuwe "🕓 History" kaart voor instelbare history-limiet (50/100/200/500)
@@ -75,6 +78,14 @@ function initSettingsTab() {
             <div class="settings-toggle-sub">Polling continues when off</div>
           </div>
           <button class="alert-toggle on" id="toggleNotifications"></button>
+        </div>
+
+        <div class="settings-toggle-row" style="margin-bottom:14px">
+          <div class="settings-toggle-info">
+            <div class="settings-toggle-label">Hide LADD aircraft</div>
+            <div class="settings-toggle-sub">Skip LADD aircraft when matching alerts</div>
+          </div>
+          <button class="alert-toggle" id="toggleHideLadd"></button>
         </div>
 
         <div class="settings-sublabel">Content</div>
@@ -423,6 +434,18 @@ async function initSettings() {
     showSaved('Notifications');
   });
 
+  // Hide LADD aircraft toggle (default off)
+  const { hideLadd = false } = await chrome.storage.local.get('hideLadd');
+  const toggleHideLadd = document.getElementById('toggleHideLadd');
+  toggleHideLadd.className = `alert-toggle ${hideLadd ? 'on' : ''}`;
+  toggleHideLadd.addEventListener('click', async () => {
+    const { hideLadd: cur = false } = await chrome.storage.local.get('hideLadd');
+    const newVal = !cur;
+    await chrome.storage.local.set({ hideLadd: newVal });
+    toggleHideLadd.className = `alert-toggle ${newVal ? 'on' : ''}`;
+    showSaved('LADD filter');
+  });
+
   // Geluid knoppen
   const { alertSound = 'ping', alertVolume = 0.5 } =
     await chrome.storage.local.get(['alertSound', 'alertVolume']);
@@ -564,7 +587,7 @@ async function initSettings() {
     'startupTab', 'lastTab',
     'caughtAircraft', 'caughtAircraftLabels',
     'statsTotalCount', 'statsFirstDetection', 'statsTypeCounts', 'statsAirlineCounts',
-    'historyLimit'
+    'historyLimit', 'hideLadd'
   ];
 
   document.getElementById('btnExportAlerts').addEventListener('click', async () => {
@@ -638,6 +661,9 @@ async function initSettings() {
       message: parts.join(' · ') || '—',
       buttons: [{ title: '🗺️ View on map' }]
     });
+
+    // Geluid via background.js, zodat de test exact klinkt als een echte melding
+    chrome.runtime.sendMessage({ type: 'playTestSound' }).catch(() => {});
   });
 }
 
