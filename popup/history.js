@@ -1,4 +1,5 @@
-// history.js v1.2.2 — injecteert History tab HTML en beheert notificatiegeschiedenis
+// history.js v1.2.3 — injecteert History tab HTML en beheert notificatiegeschiedenis
+// v1.2.3: labels in de statistieken worden ge-escaped (komen uit de API of een backup)
 // v1.2.2: tijdweergave in loadHistory() gebruikt nu 'timeFormat' uit storage (12h/24h),
 //         los van de browser/OS-locale
 
@@ -148,11 +149,17 @@ async function renderStats() {
     ? new Date(statsFirstDetection).toLocaleDateString([], { day: '2-digit', month: 'short', year: 'numeric' })
     : '—';
 
+  function escapeHtml(text) {
+    const el = document.createElement('div');
+    el.textContent = text;
+    return el.innerHTML;
+  }
+
   function barRow(label, count, max) {
     const pct = max > 0 ? Math.round((count / max) * 100) : 0;
     return `
       <div class="stats-bar-row">
-        <span class="stats-bar-label">${label}</span>
+        <span class="stats-bar-label">${escapeHtml(label)}</span>
         <div class="stats-bar-track">
           <div class="stats-bar-fill" style="width:${pct}%"></div>
         </div>

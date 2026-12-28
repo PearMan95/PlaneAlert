@@ -1,4 +1,5 @@
-// shared.js v1.3.0 — gedeelde logica tussen background.js en popup scripts
+// shared.js v1.3.1 — gedeelde logica tussen background.js en popup scripts
+// v1.3.1: een alertwaarde die geen tekst is laat de poll niet meer mislukken
 // v1.3.0: alertsAfterCatch() toegevoegd, bepaalt welke alerts overblijven na een vangst
 // v1.2.0: isLadd() toegevoegd (verplaatst uit background.js), gebruikt door background.js en live.js
 // v1.1.0: airline-matching valideert nu dat ac.flight eruitziet als een echte vluchtcode
@@ -28,7 +29,7 @@ function isLadd(ac) {
  */
 function matchesAlert(ac, alert) {
   const type  = alert.type;
-  const value = (alert.value || '').toUpperCase().trim();
+  const value = String(alert.value ?? '').toUpperCase().trim();
   if (!value) return false;
 
   switch (type) {
