@@ -32,7 +32,7 @@
 
       <div class="help-section">
         <div class="help-title">How it works</div>
-        <p>Plane Alert polls the <strong>airplanes.live</strong> API in the background. When an aircraft matching one of your alerts enters your radius for the first time, you get a desktop notification. You only get one notification per aircraft per visit — once it leaves your radius and comes back, you'll be notified again. Use the <strong>on/off toggle</strong> in the header to pause and resume tracking at any time.</p>
+        <p>Plane Alert polls the <strong>airplanes.live</strong> API in the background. When an aircraft matching one of your alerts enters your radius for the first time, you get a desktop notification. You only get one notification per aircraft per visit — once it has been gone for more than 5 minutes and comes back, you'll be notified again. Use the <strong>on/off toggle</strong> in the header to pause and resume tracking at any time.</p>
       </div>
 
       <div class="help-section">
@@ -102,7 +102,7 @@
           <div class="help-row faq"><span class="help-q">I'm not getting notifications</span><span>Check that desktop notifications are enabled in Settings, and that Chrome notifications are allowed in your OS settings.</span></div>
           <div class="help-row faq"><span class="help-q">I get a 429 error</span><span>The API rate limit was hit. The Live tab will show cached data. Wait a minute before refreshing.</span></div>
           <div class="help-row faq"><span class="help-q">Do alerts work when Chrome is closed?</span><span>No — the background worker requires Chrome to be running, but no tab needs to be open.</span></div>
-          <div class="help-row faq"><span class="help-q">Why only one notification per aircraft?</span><span>Once a match is in range it stays tracked. When it leaves your radius it's forgotten, so you'll get a fresh alert if it returns.</span></div>
+          <div class="help-row faq"><span class="help-q">Why only one notification per aircraft?</span><span>Once a match is in range it stays tracked. When it has been out of your radius for more than 5 minutes it's forgotten, so you'll get a fresh alert if it returns.</span></div>
           <div class="help-row faq"><span class="help-q">I have multiple alerts and get duplicate notifications</span><span>This is fixed — each aircraft triggers at most one notification per visit, regardless of how many alerts match it.</span></div>
         </div>
       </div>
