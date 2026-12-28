@@ -12,7 +12,7 @@ A Chrome extension that notifies you when a tracked aircraft enters your radius 
 
 - **Custom alerts** — track aircraft by registration, flight number, aircraft type, airline, ICAO hex address, or category (military, interesting, PIA, LADD)
 - **Desktop notifications** — get notified the moment a match enters your radius, with configurable content (altitude, speed, route, direction). Notifications persist in your OS notification centre.
-- **Catch aircraft** — mark an aircraft as caught directly from the notification or the Live tab detail panel. Caught aircraft won't trigger future notifications. Manage your caught list in the History tab.
+- **Catch aircraft** — mark an aircraft as caught directly from the notification or the Live tab detail panel. Caught aircraft won't trigger future notifications. Manage your caught list in the History tab. Optionally, catching an aircraft also removes the registration or ICAO hex alert for exactly that aircraft (Settings → Catching, off by default).
 - **Alert sound** — choose from Ping, Radar, Alert or Chime with adjustable volume (soft, medium, loud)
 - **Live tab** — see all aircraft in your radius in real time, with sorting and filtering options
 - **Detail dropdown** — click any aircraft to expand its details inline: registration, type, altitude, speed, route, squawk and heading. Use the 🔔/🔕 bell buttons to toggle alerts for that registration or type directly from the dropdown.
@@ -64,7 +64,7 @@ Plane Alert polls the airplanes.live API in the background every minute. When an
 
 All data is stored locally on your device. The only external call is to the airplanes.live API, which receives your approximate location and radius with each poll.
 
-**What is included in a backup export:** alerts, location, radius, units, notification preferences, sound settings, startup tab, caught aircraft, and statistics.
+**What is included in a backup export:** alerts, location, radius, units, notification preferences, sound settings, startup tab, caught aircraft, catch preference, and statistics.
 
 **What is intentionally excluded from backups:** notification history (`notifHistory`). This log is ephemeral by design — it reflects what happened on your device and is not meaningful to restore on another machine or after a reinstall.
 

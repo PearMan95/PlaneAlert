@@ -27,7 +27,7 @@ All data is stored **locally on your device**, so nothing is shared with the dev
 
 ## Backup & Export
 
-The backup export (Settings → Backup) includes: alerts, location, radius, units, notification preferences, sound settings, startup tab, caught aircraft, and statistics.
+The backup export (Settings → Backup) includes: alerts, location, radius, units, notification preferences, sound settings, startup tab, caught aircraft, catch preference, and statistics.
 
 **Notification history is excluded from backups by design.** It is an ephemeral device-local log and carries no value when restored to a different device or after a reinstall.
 

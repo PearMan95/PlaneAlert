@@ -51,3 +51,20 @@ function matchesAlert(ac, alert) {
       return false;
   }
 }
+
+// ─── ALERTS OPRUIMEN NA EEN VANGST ─────────────────────────────────────────
+
+// Alleen deze types horen bij precies één vliegtuig. Alle andere types
+// (flight, type, airline, dbflag) kunnen meerdere vliegtuigen raken.
+const SINGLE_AIRCRAFT_ALERT_TYPES = ['registration', 'icao'];
+
+/**
+ * Geeft de alerts terug die overblijven nadat een vliegtuig is gevangen.
+ * @param {object[]} alerts - Alle alerts
+ * @param {object}   ac     - Het gevangen vliegtuig, met .hex en (indien bekend) .r
+ * @returns {object[]}
+ */
+function alertsAfterCatch(alerts, ac) {
+  return alerts.filter(alert =>
+    !(SINGLE_AIRCRAFT_ALERT_TYPES.includes(alert.type) && matchesAlert(ac, alert)));
+}

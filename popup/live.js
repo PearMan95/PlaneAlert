@@ -577,17 +577,26 @@ async function buildDropdownContent(dropdown, ac, units) {
 
   catchBtn.addEventListener('click', async (e) => {
     e.stopPropagation();
-    const { caughtAircraft: current = [], caughtAircraftLabels: currentLabels = {} } =
-      await chrome.storage.local.get(['caughtAircraft', 'caughtAircraftLabels']);
+    const { caughtAircraft: current = [], caughtAircraftLabels: currentLabels = {}, alerts = [], removeAlertOnCatch = false } =
+      await chrome.storage.local.get(['caughtAircraft', 'caughtAircraftLabels', 'alerts', 'removeAlertOnCatch']);
+    const update = { caughtAircraft: current, caughtAircraftLabels: currentLabels };
     const idx = current.indexOf(ac.hex);
     if (idx === -1) {
       current.push(ac.hex);
       currentLabels[ac.hex] = buildCaughtLabel(ac);
+      if (removeAlertOnCatch) {
+        const remaining = alertsAfterCatch(alerts, ac);
+        if (remaining.length < alerts.length) update.alerts = remaining;
+      }
     } else {
       current.splice(idx, 1);
       delete currentLabels[ac.hex];
     }
-    await chrome.storage.local.set({ caughtAircraft: current, caughtAircraftLabels: currentLabels });
+    await chrome.storage.local.set(update);
+    if (update.alerts) {
+      renderAlerts(update.alerts);
+      showSaved('Caught, alert removed');
+    }
     currentDetailHex = null;
     renderAircraftList();
   });

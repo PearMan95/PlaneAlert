@@ -118,6 +118,23 @@ function initSettingsTab() {
       </div>
     </div>
 
+    <!-- 🎯 Catching -->
+    <div class="settings-card">
+      <button class="settings-card-toggle" data-target="cardCatching">
+        <span>🎯 Catching</span>
+        <span class="settings-chevron">▼</span>
+      </button>
+      <div class="settings-card-body" id="cardCatching" style="display:none">
+        <div class="settings-toggle-row">
+          <div class="settings-toggle-info">
+            <div class="settings-toggle-label">Remove alert on catch</div>
+            <div class="settings-toggle-sub">Only exact registration and ICAO hex alerts</div>
+          </div>
+          <button class="alert-toggle" id="toggleRemoveAlertOnCatch"></button>
+        </div>
+      </div>
+    </div>
+
     <!-- 🔊 Sound -->
     <div class="settings-card">
       <button class="settings-card-toggle" data-target="cardSound">
@@ -423,6 +440,17 @@ async function initSettings() {
     showSaved('Notifications');
   });
 
+  // Alert verwijderen na een vangst (default uit)
+  const toggleRemoveAlert = document.getElementById('toggleRemoveAlertOnCatch');
+  const { removeAlertOnCatch = false } = await chrome.storage.local.get('removeAlertOnCatch');
+  toggleRemoveAlert.classList.toggle('on', removeAlertOnCatch);
+  toggleRemoveAlert.addEventListener('click', async () => {
+    const { removeAlertOnCatch: cur = false } = await chrome.storage.local.get('removeAlertOnCatch');
+    await chrome.storage.local.set({ removeAlertOnCatch: !cur });
+    toggleRemoveAlert.classList.toggle('on', !cur);
+    showSaved('Catching');
+  });
+
   // Geluid knoppen
   const { alertSound = 'ping', alertVolume = 0.5 } =
     await chrome.storage.local.get(['alertSound', 'alertVolume']);
@@ -562,7 +590,7 @@ async function initSettings() {
     'notificationsEnabled', 'notifShow',
     'alertSound', 'alertVolume',
     'startupTab', 'lastTab',
-    'caughtAircraft', 'caughtAircraftLabels',
+    'caughtAircraft', 'caughtAircraftLabels', 'removeAlertOnCatch',
     'statsTotalCount', 'statsFirstDetection', 'statsTypeCounts', 'statsAirlineCounts',
     'historyLimit'
   ];
