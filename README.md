@@ -2,7 +2,7 @@
 
 A Chrome extension that notifies you when a tracked aircraft enters your radius — powered by the [airplanes.live](https://airplanes.live) API.
 
-![Version](https://img.shields.io/badge/version-1.5.0-blue)
+![Version](https://img.shields.io/badge/version-1.6.2-blue)
 ![Manifest](https://img.shields.io/badge/manifest-v3-green)
 ![License](https://img.shields.io/badge/license-GPL%20v3-lightgrey)
 
@@ -16,8 +16,9 @@ A Chrome extension that notifies you when a tracked aircraft enters your radius 
 - **Alert sound** — choose from Ping, Radar, Alert or Chime with adjustable volume (soft, medium, loud)
 - **Live tab** — see all aircraft in your radius in real time, with sorting and filtering options
 - **Detail dropdown** — click any aircraft to expand its details inline: registration, type, altitude, speed, route, squawk and heading. Use the 🔔/🔕 bell buttons to toggle alerts for that registration or type directly from the dropdown.
-- **Notification history** — a log of every triggered alert with callsign, time and flight details
-- **Settings** — organised into collapsible cards: Location, Filters, Units, Notifications, Startup tab, and Backup & Test
+- **Notification history** — a log of every triggered alert with callsign, time and flight details. Keeps the last 50, 100 (default), 200 or 500 entries.
+- **Statistics** — total notifications, first detection, and your most seen aircraft types and airlines, in the History tab
+- **Settings** — organised into collapsible cards: Location, Units (including 12-hour or 24-hour time), Notifications, Sound, Startup tab, History, and Backup
 - **Startup tab** — choose which tab opens on launch, or always return to the last tab you were on
 - **Full backup** — export and import all your settings and alerts as a JSON file
 - **Master toggle** — pause and resume tracking instantly from the header
@@ -33,7 +34,7 @@ Plane Alert is not *yet* available on the Chrome Web Store. You can load it manu
 Clone the repository or download it as a ZIP and extract it:
 
 ```bash
-git clone https://github.com/PearMan95/plane-alert.git
+git clone https://github.com/PearMan95/PlaneAlert.git
 ```
 
 **2. Open Chrome extensions**
@@ -46,7 +47,7 @@ Toggle **Developer mode** on in the top right corner.
 
 **4. Load the extension**
 
-Click **Load unpacked** and select the `plane-alert/` folder (the one containing `manifest.json`).
+Click **Load unpacked** and select the `PlaneAlert/` folder (the one containing `manifest.json`).
 
 **5. Set your location**
 
@@ -56,7 +57,7 @@ Open the extension, go to `⚙️ Settings` and click `📍 Detect` to set your 
 
 ## How it works
 
-Plane Alert polls the airplanes.live API in the background every minute. When an aircraft matching one of your active alerts enters your configured radius for the first time, you receive a desktop notification. Once the aircraft leaves your radius it is forgotten — so you'll get a fresh notification if it returns.
+Plane Alert polls the airplanes.live API in the background every minute. When an aircraft matching one of your active alerts enters your configured radius for the first time, you receive a desktop notification. Aircraft on the ground never trigger a notification. Once the aircraft leaves your radius it is forgotten — so you'll get a fresh notification if it returns.
 
 ---
 
@@ -64,7 +65,7 @@ Plane Alert polls the airplanes.live API in the background every minute. When an
 
 All data is stored locally on your device. The only external call is to the airplanes.live API, which receives your approximate location and radius with each poll.
 
-**What is included in a backup export:** alerts, location, radius, units, notification preferences, sound settings, startup tab, caught aircraft, and statistics.
+**What is included in a backup export:** alerts, location, radius, units, time format, notification preferences, sound settings, startup tab, history limit, caught aircraft, and statistics.
 
 **What is intentionally excluded from backups:** notification history (`notifHistory`). This log is ephemeral by design — it reflects what happened on your device and is not meaningful to restore on another machine or after a reinstall.
 
@@ -75,12 +76,14 @@ See [PRIVACY.md](PRIVACY.md) for the full privacy policy.
 ## File structure
 
 ```
-plane-alert/
+PlaneAlert/
 ├── manifest.json
 ├── background.js       — background service worker, polling & notifications
 ├── shared.js           — shared match logic (used by background & popup)
 ├── offscreen.html      — offscreen document for audio playback
 ├── offscreen.js        — Web Audio API sound engine
+├── uninstall.html      — goodbye page shown after uninstalling
+├── fonts/              — bundled Outfit and Space Mono fonts
 ├── icons/
 │   ├── icon16.png
 │   ├── icon48.png
@@ -100,7 +103,6 @@ plane-alert/
 
 ## Roadmap
 
-- Statistics — all-time counters, most seen aircraft types
 - Multiple locations (e.g. home and work)
 - Chrome Web Store release (?)
 

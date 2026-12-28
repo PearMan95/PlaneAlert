@@ -13,7 +13,7 @@ Only the latest release of Plane Alert is actively supported with security updat
 
 If you discover a security vulnerability in Plane Alert, please **do not** open a public GitHub issue.
 
-Instead, report it responsibly via a the [Issues Page](https://github.com/PearMan95/plane-alert/issues).
+Instead, report it responsibly via the [Issues Page](https://github.com/PearMan95/PlaneAlert/issues).
 
 ### What to include
 

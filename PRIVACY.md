@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated: June 4, 2026**
+**Last updated: December 28, 2026**
 
 ## Overview
 
@@ -27,7 +27,7 @@ All data is stored **locally on your device**, so nothing is shared with the dev
 
 ## Backup & Export
 
-The backup export (Settings → Backup) includes: alerts, location, radius, units, notification preferences, sound settings, startup tab, caught aircraft, and statistics.
+The backup export (Settings → Backup) includes: alerts, location, radius, units, time format, notification preferences, sound settings, startup tab, history limit, caught aircraft, and statistics.
 
 **Notification history is excluded from backups by design.** It is an ephemeral device-local log and carries no value when restored to a different device or after a reinstall.
 
@@ -49,4 +49,4 @@ If this policy is updated, the "Last updated" date at the top of this page will 
 
 ## Contact
 
-If you have any questions about this privacy policy, please open an issue on [GitHub](https://github.com/PearMan95/plane-alert/issues).
+If you have any questions about this privacy policy, please open an issue on [GitHub](https://github.com/PearMan95/PlaneAlert/issues).
