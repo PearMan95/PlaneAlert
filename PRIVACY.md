@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated: June 4, 2026**
+**Last updated: December 28, 2026**
 
 ## Overview
 
@@ -10,7 +10,7 @@ Plane Alert is a Chrome extension that notifies you when a tracked aircraft ente
 
 Plane Alert collects and stores the following data locally on your device:
 
-- **Location** — your latitude and longitude, used to query the airplanes.live API for nearby aircraft. This is only stored after you explicitly click "Detect" in the settings.
+- **Location** — your latitude and longitude, used to query the airplanes.live API for nearby aircraft. The coordinates are rounded to 5 decimals, which is accurate to about 1 meter. This is only stored after you explicitly click "Detect" in the settings.
 - **Alert settings** — the alerts you configure (e.g. registrations, flight numbers, aircraft types).
 - **Notification preferences** — your notification and sound settings.
 - **Caught aircraft** — ICAO hex addresses of aircraft you have marked as caught.
@@ -23,17 +23,17 @@ All data is used solely to provide the core functionality of the extension: poll
 
 ## Data Storage
 
-All data is stored **locally on your device**, so nothing is shared with the developer. With one exception: your approximate location and radius are sent to the airplanes.live API with each poll to retrieve nearby aircraft.
+All data is stored **locally on your device**, so nothing is shared with the developer. With one exception: your precise coordinates and radius are sent to the airplanes.live API with each poll to retrieve nearby aircraft.
 
 ## Backup & Export
 
-The backup export (Settings → Backup) includes: alerts, location, radius, units, notification preferences, sound settings, startup tab, caught aircraft, catch preference, and statistics.
+The backup export (Settings → Backup) includes: alerts, location, radius, units, time format, notification preferences, sound settings, startup tab, history limit, caught aircraft, catch preference, and statistics.
 
 **Notification history is excluded from backups by design.** It is an ephemeral device-local log and carries no value when restored to a different device or after a reinstall.
 
 ## Third-Party Services
 
-Plane Alert uses the [airplanes.live](https://airplanes.live) API to retrieve real-time aircraft data. Your approximate location (latitude, longitude, radius) is sent to this API with each poll. Please refer to the [airplanes.live](https://airplanes.live) website for their own privacy practices.
+Plane Alert uses the [airplanes.live](https://airplanes.live) API to retrieve real-time aircraft data. Your precise coordinates (latitude and longitude, 5 decimals) and radius are sent to this API with each poll. Please refer to the [airplanes.live](https://airplanes.live) website for their own privacy practices.
 
 ## Data Sharing
 
@@ -49,4 +49,4 @@ If this policy is updated, the "Last updated" date at the top of this page will 
 
 ## Contact
 
-If you have any questions about this privacy policy, please open an issue on [GitHub](https://github.com/PearMan95/plane-alert/issues).
+If you have any questions about this privacy policy, please open an issue on [GitHub](https://github.com/PearMan95/PlaneAlert/issues).
