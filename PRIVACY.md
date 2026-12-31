@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated: December 28, 2026**
+**Last updated: December 31, 2026**
 
 ## Overview
 
@@ -10,11 +10,11 @@ Plane Alert is a Chrome extension that notifies you when a tracked aircraft ente
 
 Plane Alert collects and stores the following data locally on your device:
 
-- **Location** — your latitude and longitude, used to query the airplanes.live API for nearby aircraft. The coordinates are rounded to 5 decimals, which is accurate to about 1 meter. This is only stored after you explicitly click "Detect" in the settings.
+- **Location** — your latitude and longitude, used to query the airplanes.live API for nearby aircraft. The coordinates are rounded to 5 decimals, which is accurate to about 1 meter. This is only stored after you explicitly click "Detect" or enter coordinates yourself in the settings.
 - **Alert settings** — the alerts you configure (e.g. registrations, flight numbers, aircraft types).
 - **Notification preferences** — your notification and sound settings.
 - **Caught aircraft** — ICAO hex addresses of aircraft you have marked as caught.
-- **Notification history** — a local log of triggered alerts (callsign, timestamp, flight details). This log is stored only on your current device and is intentionally excluded from backup exports, as it reflects activity specific to your device and is not meaningful to restore.
+- **Notification history** — a local log of triggered alerts (callsign, registration, timestamp, flight details, matched alert). This log is stored only on your current device and is intentionally excluded from backup exports, as it reflects activity specific to your device and is not meaningful to restore.
 - **Statistics** — all-time counters derived from triggered notifications: total notification count, date of first detection, aircraft type counts, and airline prefix counts. These are stored locally and can be reset at any time via the History tab.
 
 ## How Your Data Is Used

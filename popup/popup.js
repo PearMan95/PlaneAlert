@@ -1,4 +1,6 @@
-// popup.js v1.2.0 — init, tab switching, help overlay, master toggle, status, paused-state fix
+// popup.js v1.3.0 — init, tab switching, help overlay, master toggle, status
+// v1.3.0: banner zolang er geen locatie is ingesteld, statustekst in minuten en oranje als er
+//         lang geen verse data is, confirmClick() gedeeld door alle knoppen die iets wissen
 // v1.2.0: disabled-overlay toont nu alleen nog op de Live tab (andere tabs blijven altijd
 //         bruikbaar bij gepauzeerde tracking), en verbergt het Live-paneel volledig i.p.v.
 //         het alleen af te dekken, zodat scrollen niet meer onder de overlay uitkomt.
@@ -13,6 +15,31 @@ function showSaved(label = 'Saved') {
   toast.classList.add('visible');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toast.classList.remove('visible'), 1800);
+}
+
+// ─── BEVESTIGEN MET EEN TWEEDE KLIK (gedeeld door alle popup-scripts) ───────
+
+function confirmClick(btn, action, question = 'Sure? Click again to confirm') {
+  const label = btn.textContent;
+  let timer   = null;
+
+  function reset() {
+    clearTimeout(timer);
+    timer = null;
+    btn.textContent = label;
+    btn.classList.remove('confirming');
+  }
+
+  btn.addEventListener('click', async () => {
+    if (!timer) {
+      btn.textContent = question;
+      btn.classList.add('confirming');
+      timer = setTimeout(reset, 2500);
+      return;
+    }
+    reset();
+    await action();
+  });
 }
 
 // ─── TAB SWITCHING ─────────────────────────────────────────────────────────
@@ -38,6 +65,7 @@ function activateTab(tabName) {
   if (tabName === 'history') loadHistory();
 
   updateDisabledOverlay();
+  updateSetupBanner();
 }
 
 document.querySelectorAll('.tab').forEach(tab => {
@@ -111,7 +139,31 @@ document.getElementById('masterToggle').addEventListener('click', async () => {
   updateStatus();
 });
 
+// ─── EERSTE KEER INSTELLEN ─────────────────────────────────────────────────
+
+// Zonder locatie wordt er niets opgehaald en komt er dus nooit een melding
+async function updateSetupBanner() {
+  const { lat, lon } = await chrome.storage.local.get(['lat', 'lon']);
+  const needed = (!lat || !lon) && currentTab !== 'settings';
+  document.getElementById('setupBanner').classList.toggle('visible', needed);
+}
+
+document.getElementById('btnSetupLocation').addEventListener('click', () => {
+  activateTab('settings');
+  const body = document.getElementById('cardLocation');
+  if (body.style.display === 'none') body.previousElementSibling.click();
+  body.scrollIntoView({ block: 'nearest' });
+});
+
 // ─── STATUS ────────────────────────────────────────────────────────────────
+
+const STALE_AFTER_SEC = 180; // er wordt elke minuut gepolld
+
+function fmtAge(sec) {
+  if (sec < 60)   return `${sec}s ago`;
+  if (sec < 3600) return `${Math.floor(sec / 60)} min ago`;
+  return `${Math.floor(sec / 3600)} h ago`;
+}
 
 async function updateStatus() {
   const { lat, lastPoll, enabled = true } = await chrome.storage.local.get(['lat', 'lastPoll', 'enabled']);
@@ -129,9 +181,9 @@ async function updateStatus() {
     return;
   }
   if (lastPoll) {
-    const secAgo = Math.round((Date.now() - lastPoll) / 1000);
-    dot.className          = 'dot active';
-    statusText.textContent = `${secAgo}s ago`;
+    const secAgo = Math.max(0, Math.round((Date.now() - lastPoll) / 1000));
+    dot.className          = secAgo > STALE_AFTER_SEC ? 'dot stale' : 'dot active';
+    statusText.textContent = fmtAge(secAgo);
   } else {
     dot.className          = 'dot active';
     statusText.textContent = 'active';

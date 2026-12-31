@@ -1,4 +1,6 @@
-// settings.js v1.7.0 — injecteert Settings tab HTML en beheert alle instellingen
+// settings.js v1.8.0 — injecteert Settings tab HTML en beheert alle instellingen
+// v1.8.0: coördinaten zelf invoeren of plakken als Detect niet werkt, en een nieuwe radius
+//         haalt meteen verse data op
 // showSaved() is beschikbaar via popup.js
 // v1.7.0: schakelaar "Matched alert" bij de inhoud van de melding (notifShow.match, default aan)
 // v1.6.1: backup import controleert elke waarde en toont weer een bevestiging, geluidsvoorbeeld
@@ -30,6 +32,10 @@ function initSettingsTab() {
         <div class="location-row">
           <div class="coord-display empty" id="coordDisplay">Not set</div>
           <button class="btn-location" id="btnLocation">📍 Detect</button>
+        </div>
+        <div class="location-row">
+          <input type="text" id="coordInput" placeholder="Or paste: 52.3105, 4.7683">
+          <button class="btn-location" id="btnSetCoords">Set</button>
         </div>
         <div class="settings-sublabel">Radius</div>
         <div class="btn-group" id="radiusPresetBtns">
@@ -244,6 +250,34 @@ function updateCoordDisplay(lat, lon) {
   el.classList.remove('empty');
 }
 
+// Leest "52.3105, 4.7683", zoals Google Maps het kopieert. Decimalen zijn verplicht, anders
+// wordt een breedtegraad met een decimale komma ("52,31") gelezen als twee coördinaten.
+function parseCoordinates(text) {
+  const match = text.trim().match(/^(-?\d{1,2}\.\d+)[\s,;]+(-?\d{1,3}\.\d+)$/);
+  if (!match) return null;
+  const [lat, lon] = [Number(match[1]), Number(match[2])];
+  return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null;
+}
+
+async function saveLocation(latNum, lonNum) {
+  const lat = latNum.toFixed(5);
+  const lon = lonNum.toFixed(5);
+  await chrome.storage.local.set({ lat, lon });
+  updateCoordDisplay(lat, lon);
+  showSaved('Location');
+  updateStatus();
+  chrome.runtime.sendMessage({ type: 'pollNow' }).catch(() => {});
+}
+
+function showSettingsError(...lines) {
+  const box = document.createElement('div');
+  box.className = 'error-message';
+  box.style.whiteSpace = 'pre-line';
+  box.textContent = lines.join('\n');
+  document.getElementById('settingsError').replaceChildren(box);
+  box.scrollIntoView({ block: 'nearest' });
+}
+
 // ─── RADIUS ────────────────────────────────────────────────────────────────
 
 let radiusSlider;
@@ -269,6 +303,18 @@ function updateRadiusLabels(units) {
       ? Math.round(parseInt(radiusSlider.value) * 0.53996)
       : radiusSlider.value;
   }
+}
+
+// Kort wachten, zodat schuiven met de pijltjestoetsen niet per stap een verzoek stuurt
+let radiusPollTimer = null;
+
+async function saveRadius(radius) {
+  await chrome.storage.local.set({ radius });
+  showSaved('Radius');
+  clearTimeout(radiusPollTimer);
+  radiusPollTimer = setTimeout(() => {
+    chrome.runtime.sendMessage({ type: 'pollNow' }).catch(() => {});
+  }, 600);
 }
 
 function initRadiusButtons(currentRadius, units = 'metric') {
@@ -316,7 +362,7 @@ function setupSettingsEvents() {
     errorEl.innerHTML = '';
 
     if (!navigator.geolocation) {
-      errorEl.innerHTML = '<div class="error-message">Geolocation is not available in this browser.</div>';
+      showSettingsError('Geolocation is not available in this browser.', 'Enter your coordinates below instead.');
       return;
     }
 
@@ -325,21 +371,33 @@ function setupSettingsEvents() {
 
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
-        const lat = pos.coords.latitude.toFixed(5);
-        const lon = pos.coords.longitude.toFixed(5);
-        await chrome.storage.local.set({ lat, lon });
-        updateCoordDisplay(lat, lon);
         btn.textContent = '📍 Detect';
-        showSaved('Location');
-        updateStatus();
-        chrome.runtime.sendMessage({ type: 'pollNow' }).catch(() => {});
+        await saveLocation(pos.coords.latitude, pos.coords.longitude);
       },
       (err) => {
         btn.textContent = '📍 Detect';
-        errorEl.innerHTML = `<div class="error-message">Failed to get location: ${err.message}<br>Make sure you have granted permission.</div>`;
+        showSettingsError(`Failed to get location: ${err.message}`,
+          'Check the location permission, or enter your coordinates below.');
       },
       { timeout: 10000 }
     );
+  });
+
+  // Locatie zelf invoeren
+  const coordInput = document.getElementById('coordInput');
+  document.getElementById('btnSetCoords').addEventListener('click', async () => {
+    const coords = parseCoordinates(coordInput.value);
+    if (!coords) {
+      showSettingsError('Enter latitude and longitude with a decimal point, e.g. 52.3105, 4.7683.',
+        'In Google Maps: right-click your location and click the coordinates to copy them.');
+      return;
+    }
+    document.getElementById('settingsError').replaceChildren();
+    coordInput.value = '';
+    await saveLocation(coords.lat, coords.lon);
+  });
+  coordInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') document.getElementById('btnSetCoords').click();
   });
 
   // Radius knoppen
@@ -358,9 +416,8 @@ function setupSettingsEvents() {
           ? Math.round(radius * 0.53996)
           : radius;
       } else {
-        await chrome.storage.local.set({ radius: parseInt(val) });
         document.getElementById('radiusCustomRow').classList.remove('visible');
-        showSaved('Radius');
+        await saveRadius(parseInt(val));
       }
     });
   });
@@ -372,8 +429,7 @@ function setupSettingsEvents() {
       : radiusSlider.value;
   });
   document.getElementById('radiusSlider').addEventListener('change', () => {
-    chrome.storage.local.set({ radius: parseInt(radiusSlider.value) });
-    showSaved('Radius');
+    saveRadius(parseInt(radiusSlider.value));
   });
 }
 

@@ -1,4 +1,6 @@
-// background.js v1.7.0 — runs in the background and polls the API
+// background.js v1.8.0 — runs in the background and polls the API
+// v1.8.0: klikken op de melding zelf opent de kaart; de geschiedenis bewaart de registratie en
+//         waarop het vliegtuig matchte; vangen loopt via catchAircraft() in shared.js
 // v1.7.0: de melding toont op welke alerts het vliegtuig matcht (uit te zetten via notifShow.match)
 // v1.6.1: het nummertje bij het icoon klopt direct na vangen, vrijgeven, een alertwijziging of
 //         LADD verbergen, in plaats van pas na de volgende poll (updateBadge)
@@ -283,7 +285,7 @@ async function runPoll() {
 
     const { notifHistory = [], historyLimit = 100 } =
       await chrome.storage.local.get(['notifHistory', 'historyLimit']);
-    notifHistory.push({ ts: now, callsign, detail: parts.join(' · ') || '—', hex: ac.hex });
+    notifHistory.push({ ts: now, callsign, detail: parts.join(' · ') || '—', hex: ac.hex, reg: ac.r || '', match: describeAlerts(matches) });
     if (notifHistory.length > historyLimit) notifHistory.splice(0, notifHistory.length - historyLimit);
     await chrome.storage.local.set({ notifHistory });
 
@@ -300,34 +302,32 @@ async function runPoll() {
   return { ok: true };
 }
 
+// Notificatie-id's zien eruit als notif_<hex>_<tijd>_<registratie>. De testmelding
+// (test_<tijd>) hoort niet bij een vliegtuig en geeft null.
+function aircraftFromNotifId(notifId) {
+  const [prefix, hex, , r = ''] = notifId.split('_');
+  return prefix === 'notif' && hex ? { hex, r } : null;
+}
+
+function openMap(notifId) {
+  const ac = aircraftFromNotifId(notifId);
+  chrome.tabs.create({ url: `https://globe.airplanes.live${ac ? `/?icao=${encodeURIComponent(ac.hex)}` : ''}` });
+}
+
+// Op macOS zitten de knoppen verstopt achter een menu, daarom werkt de melding zelf ook
+chrome.notifications.onClicked.addListener((notifId) => {
+  openMap(notifId);
+  chrome.notifications.clear(notifId);
+});
+
 chrome.notifications.onButtonClicked.addListener(async (notifId, btnIdx) => {
-  if (btnIdx === 0) {
-    const hexParts = notifId.split('_');
-    const hex = hexParts.length >= 3 ? hexParts[1] : '';
-    chrome.tabs.create({ url: `https://globe.airplanes.live${hex ? `/?icao=${encodeURIComponent(hex)}` : ''}` });
-  }
+  if (btnIdx === 0) openMap(notifId);
   if (btnIdx === 1) {
-    const parts = notifId.split('_');
-    if (parts.length >= 3) {
-      const hex = parts[1];
-      const { caughtAircraft = [], caughtAircraftLabels = {}, cachedAircraft = [], alerts = [], removeAlertOnCatch = false } =
-        await chrome.storage.local.get(['caughtAircraft', 'caughtAircraftLabels', 'cachedAircraft', 'alerts', 'removeAlertOnCatch']);
-      if (!caughtAircraft.includes(hex)) {
-        caughtAircraft.push(hex);
-        const ac = cachedAircraft.find(a => a.hex === hex);
-        if (ac) {
-          const callsign = ac.flight?.trim() || '';
-          const reg      = ac.r || '';
-          caughtAircraftLabels[hex] = (callsign && reg && callsign !== reg)
-            ? `${callsign} (${reg})`
-            : callsign || reg || hex;
-        }
-        const update = { caughtAircraft, caughtAircraftLabels };
-        if (removeAlertOnCatch) {
-          update.alerts = alertsAfterCatch(alerts, { hex, r: parts[3] || ac?.r });
-        }
-        await chrome.storage.local.set(update);
-      }
+    const ac = aircraftFromNotifId(notifId);
+    if (ac) {
+      const { cachedAircraft = [] } = await chrome.storage.local.get('cachedAircraft');
+      const cached = cachedAircraft.find(a => a.hex === ac.hex);
+      await catchAircraft({ hex: ac.hex, r: ac.r || cached?.r, flight: cached?.flight });
     }
     chrome.notifications.clear(notifId);
   }

@@ -12,13 +12,13 @@
   <div class="header-title">Plane<span>Alert</span></div>
   <div class="master-toggle" style="margin-left:auto">
     <span class="master-toggle-label" id="masterLabel">off</span>
-    <div class="toggle-pill" id="masterToggle"></div>
+    <button class="toggle-pill" id="masterToggle" aria-label="Tracking on or off"></button>
   </div>
   <div class="status-dot">
     <div class="dot" id="statusDot"></div>
     <span id="statusText"></span>
   </div>
-  <button class="btn-help" id="btnHelp">?</button>
+  <button class="btn-help" id="btnHelp" title="Help">?</button>
 </div>
 
 <!-- ── Help overlay ── -->
@@ -32,18 +32,19 @@
 
       <div class="help-section">
         <div class="help-title">How it works</div>
-        <p>Plane Alert polls the <strong>airplanes.live</strong> API in the background. When an aircraft matching one of your alerts enters your radius for the first time, you get a desktop notification. You only get one notification per aircraft per visit — once it has been gone for more than 5 minutes and comes back, you'll be notified again. Use the <strong>on/off toggle</strong> in the header to pause and resume tracking at any time.</p>
+        <p>Plane Alert polls the <strong>airplanes.live</strong> API in the background. When an aircraft matching one of your alerts enters your radius for the first time, you get a desktop notification. Click the notification to open the aircraft on the map. You only get one notification per aircraft per visit — once it has been gone for more than 5 minutes and comes back, you'll be notified again. Use the <strong>on/off toggle</strong> in the header to pause and resume tracking at any time.</p>
       </div>
 
       <div class="help-section">
         <div class="help-title">Alert types</div>
         <div class="help-table">
-          <div class="help-row"><span class="help-key">Registration</span><span>Tail number, e.g. <code>PH-BXA</code></span></div>
+          <div class="help-row"><span class="help-key">Registration</span><span>Tail number, e.g. <code>PH-BXA</code>. Also works without the dash.</span></div>
           <div class="help-row"><span class="help-key">Flight no.</span><span>Callsign with the 3-letter airline code, e.g. <code>KLM1234</code> (not <code>KL1234</code>). Partial match from the start.</span></div>
           <div class="help-row"><span class="help-key">Aircraft type</span><span>ICAO type code, e.g. <code>B744</code>, <code>F16</code>, <code>A320</code></span></div>
           <div class="help-row"><span class="help-key">Airline</span><span>3-letter ICAO airline code, e.g. <code>KLM</code>, <code>TRA</code>, <code>EZY</code></span></div>
           <div class="help-row"><span class="help-key">ICAO hex</span><span>24-bit ICAO address, e.g. <code>484506</code></span></div>
           <div class="help-row"><span class="help-key">DB Flag</span><span>Alert on a category of aircraft (see below)</span></div>
+          <div class="help-row"><span class="help-key">Several at once</span><span>Separate values with commas, e.g. <code>B744, F16</code>. Each becomes its own alert.</span></div>
           <div class="help-row"><span class="help-key">Note</span><span>Add an optional personal note to any alert — click the note text to edit it inline.</span></div>
         </div>
       </div>
@@ -62,6 +63,7 @@
         <div class="help-title">Live tab</div>
         <div class="help-table">
           <div class="help-row"><span class="help-key">Refresh</span><span>Fetches a fresh snapshot. Has a 20-second cooldown to avoid rate limits. Cached data is shown immediately on open.</span></div>
+          <div class="help-row"><span class="help-key">Search</span><span>Filter by callsign, registration or aircraft type</span></div>
           <div class="help-row"><span class="help-key">Sort</span><span>Order by distance, altitude, speed, or callsign A-Z</span></div>
           <div class="help-row"><span class="help-key">Matching only</span><span>Hide aircraft that don't match any active alert</span></div>
           <div class="help-row"><span class="help-key">MATCH</span><span>The green line below the callsign shows which of your alerts the aircraft matches, including your note.</span></div>
@@ -75,7 +77,7 @@
 
       <div class="help-section">
         <div class="help-title">History tab</div>
-        <p>Every notification that fires is logged here with callsign, timestamp and flight details. The last 100 entries are stored by default; you can change this limit in Settings. Use the <strong>Clear</strong> button to wipe the history. <strong>Click any entry</strong> to open that aircraft on the map.</p>
+        <p>Every notification that fires is logged here with callsign, timestamp and flight details. The last 100 entries are stored by default; you can change this limit in Settings. Use the <strong>Clear</strong> button to wipe the history. <strong>Click any entry</strong> to open that aircraft on the map, or use <strong>🎯 Catch</strong> to catch it, even after it has left your radius.</p>
         <p style="margin-top:6px">The <strong>📊 Statistics</strong> dropdown shows your total notifications, first detection, and most seen aircraft types and airlines. <strong>Reset statistics</strong> keeps the date of the first detection, unless you turn on <strong>Also reset first detection</strong>.</p>
         <p style="margin-top:6px">The <strong>🎯 Caught aircraft</strong> dropdown shows all aircraft you have marked as caught, with their callsign and registration. You can release individual aircraft or clear the entire list.</p>
       </div>
@@ -83,6 +85,7 @@
       <div class="help-section">
         <div class="help-title">Settings</div>
         <div class="help-table">
+          <div class="help-row"><span class="help-key">Location</span><span>Click <em>Detect</em>, or paste coordinates such as <code>52.3105, 4.7683</code>. In Google Maps: right-click your location and click the coordinates to copy them.</span></div>
           <div class="help-row"><span class="help-key">Radius</span><span>Choose 25, 50 or 100 km, or set a custom value with the slider. In imperial mode the same distances are shown in nm.</span></div>
           <div class="help-row"><span class="help-key">Units</span><span>Switch between metric (km · m · km/h) and imperial (nm · ft · kts). Affects the Live tab, detail dropdown, and notifications.</span></div>
           <div class="help-row"><span class="help-key">Time format</span><span>Choose 24-hour (default) or 12-hour time for the timestamps in the History tab</span></div>
@@ -114,10 +117,16 @@
 
 <!-- ── Tabs ── -->
 <div class="tabs">
-  <div class="tab active" data-tab="alerts">🔔 Alerts</div>
-  <div class="tab" data-tab="live">📡 Live</div>
-  <div class="tab" data-tab="history">🕓 History</div>
-  <div class="tab" data-tab="settings">⚙️ Settings</div>
+  <button class="tab active" data-tab="alerts">🔔 Alerts</button>
+  <button class="tab" data-tab="live">📡 Live</button>
+  <button class="tab" data-tab="history">🕓 History</button>
+  <button class="tab" data-tab="settings">⚙️ Settings</button>
+</div>
+
+<!-- ── Banner zolang er geen locatie is ── -->
+<div class="setup-banner" id="setupBanner">
+  <span>Set your location to start receiving alerts.</span>
+  <button class="btn-location" id="btnSetupLocation">📍 Set location</button>
 </div>
 
 <!-- ── Panels ── -->
