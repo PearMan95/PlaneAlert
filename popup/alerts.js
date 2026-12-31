@@ -1,4 +1,6 @@
-// alerts.js v1.1.2 — injecteert Alerts tab HTML en beheert alert logica
+// alerts.js v1.2.0 — injecteert Alerts tab HTML en beheert alert logica
+// v1.2.0: meerdere waarden tegelijk toevoegen (met komma's), waarschuwing bij een code die
+//         waarschijnlijk nooit matcht, duidelijkere bevestiging bij verwijderen
 // v1.1.2: typeLabels en flagLabels verplaatst naar shared.js
 // v1.1.1: Escape annuleert een notitie nu echt, een alert die al bestaat geeft zichtbare feedback
 //         (voor alle types), voorbeeld vluchtnummer is nu de callsign die de API gebruikt
@@ -27,6 +29,7 @@ function initAlertsTab() {
         </select>
       </div>
       <input type="text" id="alertNote" placeholder="Note (optional)" class="alert-note-input" />
+      <div class="alert-hint" id="alertHint" style="display:none"></div>
       <button class="btn-add" id="btnAdd">+ Add alert</button>
     </div>
     <div class="section-label">Active alerts</div>
@@ -47,6 +50,49 @@ const placeholders = {
   icao:         'e.g. 484506'
 };
 
+// ─── INVOER CONTROLEREN ─────────────────────────────────────────────────────
+
+// Splitst "B744, F16" in losse waarden, zonder spaties en dubbelen
+function parseAlertValues(text) {
+  const values = text.toUpperCase().split(/[,;]/).map(v => v.replace(/\s/g, '')).filter(Boolean);
+  return [...new Set(values)];
+}
+
+// Geeft een hint als een waarde waarschijnlijk nooit een vliegtuig oplevert, anders null.
+// Alleen een waarschuwing: een registratie als RA12345 kan ook als callsign voorkomen.
+function alertValueHint(type, value) {
+  if (type === 'airline' && !/^[A-Z]{3}$/.test(value)) {
+    return `"${value}" is not a 3-letter airline code. Use the ICAO code, e.g. KLM instead of KL.`;
+  }
+  if (type === 'flight' && /^[A-Z]{2}\d/.test(value)) {
+    return `"${value}" looks like a ticket number. Callsigns use the 3-letter airline code, e.g. KLM1234 instead of KL1234.`;
+  }
+  if (type === 'type' && !/^[A-Z0-9]{2,4}$/.test(value)) {
+    return `"${value}" is not an ICAO type code. These have 2 to 4 characters, e.g. B744 for a Boeing 747-400.`;
+  }
+  if (type === 'icao' && !/^~?[0-9A-F]{6}$/.test(value)) {
+    return `"${value}" is not an ICAO hex address. These have 6 characters (0-9, A-F), e.g. 484506.`;
+  }
+  return null;
+}
+
+// De invoer waarvoor de hint al is getoond; nog een keer toevoegen mag dan
+let hintedInput = null;
+
+function clearAlertHint() {
+  hintedInput = null;
+  document.getElementById('alertHint').style.display = 'none';
+  document.getElementById('btnAdd').textContent = '+ Add alert';
+}
+
+function showAlertHint(text, input) {
+  hintedInput = input;
+  const el = document.getElementById('alertHint');
+  el.textContent = text;
+  el.style.display = '';
+  document.getElementById('btnAdd').textContent = 'Add anyway';
+}
+
 // ─── EVENTS ────────────────────────────────────────────────────────────────
 
 function setNoteDisplay(el, noteText) {
@@ -64,7 +110,10 @@ function setNoteDisplay(el, noteText) {
 
 function setupAlertsEvents() {
 
+  document.getElementById('alertValue').addEventListener('input', clearAlertHint);
+
   document.getElementById('alertType').addEventListener('change', (e) => {
+    clearAlertHint();
     const isFlag = e.target.value === 'dbflag';
     document.getElementById('alertValue').style.display      = isFlag ? 'none' : '';
     document.getElementById('alertFlagSelect').style.display = isFlag ? '' : 'none';
@@ -81,34 +130,49 @@ function setupAlertsEvents() {
   document.getElementById('btnAdd').addEventListener('click', async () => {
     const type   = document.getElementById('alertType').value;
     const isFlag = type === 'dbflag';
-    const value  = isFlag
-      ? document.getElementById('alertFlagSelect').value
-      : document.getElementById('alertValue').value.trim().toUpperCase();
-    if (!value) return;
+    const values = isFlag
+      ? [document.getElementById('alertFlagSelect').value]
+      : parseAlertValues(document.getElementById('alertValue').value);
+    if (values.length === 0) return;
 
-    const note      = document.getElementById('alertNote').value.trim();
-    const labelText = isFlag ? flagLabels[value] || value : value;
+    const input = `${type}:${values.join()}`;
+    const hint  = values.map(v => alertValueHint(type, v)).find(Boolean);
+    if (hint && hintedInput !== input) {
+      showAlertHint(hint, input);
+      return;
+    }
+    clearAlertHint();
+
+    const note = document.getElementById('alertNote').value.trim();
     const { alerts = [] } = await chrome.storage.local.get('alerts');
 
-    if (alerts.some(a => a.type === type && a.value === value)) {
+    const known = new Set(alerts.map(a => alertKey(a.type, a.value)));
+    let added = 0;
+    for (const value of values) {
+      const key = alertKey(type, value);
+      if (known.has(key)) continue;
+      known.add(key);
+      added++;
+      alerts.push({
+        id: `${Date.now()}${Math.random()}`,
+        type,
+        value,
+        label: `${typeLabels[type]}: ${isFlag ? flagLabels[value] || value : value}`,
+        note,
+        active: true
+      });
+    }
+
+    if (added === 0) {
       showSaved('Already added');
       return;
     }
-
-    alerts.push({
-      id: Date.now().toString(),
-      type,
-      value,
-      label: `${typeLabels[type]}: ${labelText}`,
-      note: note || '',
-      active: true
-    });
 
     await chrome.storage.local.set({ alerts });
     document.getElementById('alertValue').value = '';
     document.getElementById('alertNote').value  = '';
     renderAlerts(alerts);
-    showSaved('Alert added');
+    showSaved(added === 1 ? 'Alert added' : `${added} alerts added`);
   });
 }
 
@@ -159,7 +223,8 @@ async function renderAlerts(alerts) {
     const removeBtn = document.createElement('button');
     removeBtn.className = 'btn-remove';
     removeBtn.dataset.id = alert.id;
-    removeBtn.textContent = 'X';
+    removeBtn.textContent = '✕';
+    removeBtn.title = 'Remove alert';
 
     item.appendChild(toggleBtn);
     item.appendChild(info);
@@ -228,28 +293,11 @@ async function renderAlerts(alerts) {
   });
 
   list.querySelectorAll('.btn-remove').forEach(btn => {
-    let confirmTimer = null;
-    let pending = false;
-
-    btn.addEventListener('click', async () => {
-      if (!pending) {
-        pending = true;
-        btn.textContent = '✗';
-        btn.style.color = '#ef4444';
-        btn.title = 'Click again to remove';
-        confirmTimer = setTimeout(() => {
-          pending = false;
-          btn.textContent = 'X';
-          btn.style.color = '';
-          btn.title = '';
-        }, 2000);
-      } else {
-        clearTimeout(confirmTimer);
-        let { alerts = [] } = await chrome.storage.local.get('alerts');
-        alerts = alerts.filter(a => a.id !== btn.dataset.id);
-        await chrome.storage.local.set({ alerts });
-        renderAlerts(alerts);
-      }
-    });
+    confirmClick(btn, async () => {
+      let { alerts = [] } = await chrome.storage.local.get('alerts');
+      alerts = alerts.filter(a => a.id !== btn.dataset.id);
+      await chrome.storage.local.set({ alerts });
+      renderAlerts(alerts);
+    }, 'Remove?');
   });
 }

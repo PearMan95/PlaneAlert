@@ -1,4 +1,6 @@
-// shared.js v1.4.0 — gedeelde logica tussen background.js en popup scripts
+// shared.js v1.5.0 — gedeelde logica tussen background.js en popup scripts
+// v1.5.0: registratie matcht ook zonder streepje (PHBXA = PH-BXA); catchAircraft(),
+//         releaseAircraft() en buildCaughtLabel() staan nu hier, voor melding, Live en History
 // v1.4.0: matchingAlerts() en describeAlerts() toegevoegd, om te tonen waarop een vliegtuig matcht;
 //         typeLabels en flagLabels verplaatst uit alerts.js
 // v1.3.1: een alertwaarde die geen tekst is laat de poll niet meer mislukken
@@ -23,6 +25,16 @@ function isLadd(ac) {
 
 // ─── MATCH LOGICA ──────────────────────────────────────────────────────────
 
+// Streepjes tellen niet mee: PHBXA en PH-BXA zijn dezelfde registratie
+function normalizeRegistration(reg) {
+  return (reg || '').toUpperCase().replace(/[\s-]/g, '');
+}
+
+// Twee alerts met dezelfde sleutel zijn dezelfde alert
+function alertKey(type, value) {
+  return `${type}:${type === 'registration' ? normalizeRegistration(value) : value.toUpperCase()}`;
+}
+
 /**
  * Controleert of een vliegtuig overeenkomt met een alert.
  * @param {object} ac    - Vliegtuigobject van de airplanes.live API
@@ -36,7 +48,7 @@ function matchesAlert(ac, alert) {
 
   switch (type) {
     case 'registration':
-      return (ac.r      || '').toUpperCase().trim() === value;
+      return !!ac.r && normalizeRegistration(ac.r) === normalizeRegistration(value);
     case 'icao':
       return (ac.hex    || '').toUpperCase().trim() === value;
     case 'flight':
@@ -117,4 +129,45 @@ const SINGLE_AIRCRAFT_ALERT_TYPES = ['registration', 'icao'];
 function alertsAfterCatch(alerts, ac) {
   return alerts.filter(alert =>
     !(SINGLE_AIRCRAFT_ALERT_TYPES.includes(alert.type) && matchesAlert(ac, alert)));
+}
+
+// ─── VANGEN EN VRIJGEVEN ───────────────────────────────────────────────────
+
+function buildCaughtLabel(ac) {
+  const callsign = ac.flight?.trim() || '';
+  const reg      = ac.r || '';
+  if (callsign && reg && callsign !== reg) return `${callsign} (${reg})`;
+  return callsign || reg || ac.hex;
+}
+
+/**
+ * Zet een vliegtuig op de vangstlijst en ruimt zo nodig de bijbehorende alert op.
+ * @param {object} ac - Vliegtuig met .hex en (indien bekend) .flight en .r
+ * @returns {Promise<boolean>} true als er een alert is verwijderd
+ */
+async function catchAircraft(ac) {
+  const { caughtAircraft = [], caughtAircraftLabels = {}, alerts = [], removeAlertOnCatch = false } =
+    await chrome.storage.local.get(['caughtAircraft', 'caughtAircraftLabels', 'alerts', 'removeAlertOnCatch']);
+  if (caughtAircraft.includes(ac.hex)) return false;
+
+  caughtAircraft.push(ac.hex);
+  caughtAircraftLabels[ac.hex] = buildCaughtLabel(ac);
+  const update = { caughtAircraft, caughtAircraftLabels };
+
+  const remaining    = removeAlertOnCatch ? alertsAfterCatch(alerts, ac) : alerts;
+  const alertRemoved = remaining.length < alerts.length;
+  if (alertRemoved) update.alerts = remaining;
+
+  await chrome.storage.local.set(update);
+  return alertRemoved;
+}
+
+async function releaseAircraft(hex) {
+  const { caughtAircraft = [], caughtAircraftLabels = {} } =
+    await chrome.storage.local.get(['caughtAircraft', 'caughtAircraftLabels']);
+  delete caughtAircraftLabels[hex];
+  await chrome.storage.local.set({
+    caughtAircraft: caughtAircraft.filter(h => h !== hex),
+    caughtAircraftLabels
+  });
 }
