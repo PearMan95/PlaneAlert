@@ -1,4 +1,5 @@
-// background.js v1.6.1 — runs in the background and polls the API
+// background.js v1.7.0 — runs in the background and polls the API
+// v1.7.0: de melding toont op welke alerts het vliegtuig matcht (uit te zetten via notifShow.match)
 // v1.6.1: het nummertje bij het icoon klopt direct na vangen, vrijgeven, een alertwijziging of
 //         LADD verbergen, in plaats van pas na de volgende poll (updateBadge)
 // v1.6.0: een vliegtuig wordt pas vergeten als het 5 minuten niet is gezien, zodat één gemiste
@@ -113,19 +114,19 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
 // ─── NUMMERTJE BIJ HET ICOON ───────────────────────────────────────────────
 
-// Geeft de alert waarvoor dit vliegtuig meetelt als match, of undefined
-function findMatchingAlert(ac, { alerts = [], caughtAircraft = [], hideLadd = false }) {
-  if (!ac.hex || caughtAircraft.includes(ac.hex)) return undefined;
-  if (isOnGround(ac)) return undefined; // grondverkeer geeft nooit een melding
-  if (hideLadd && isLadd(ac)) return undefined;
-  return alerts.find(alert => alert.active && matchesAlert(ac, alert));
+// Geeft de alerts waarvoor dit vliegtuig meetelt als match (leeg als het geen match is)
+function findMatchingAlerts(ac, { alerts = [], caughtAircraft = [], hideLadd = false }) {
+  if (!ac.hex || caughtAircraft.includes(ac.hex)) return [];
+  if (isOnGround(ac)) return []; // grondverkeer geeft nooit een melding
+  if (hideLadd && isLadd(ac)) return [];
+  return matchingAlerts(ac, alerts);
 }
 
 // Telt de matches in de laatst opgehaalde vliegtuigen, zonder nieuw API-verzoek
 async function updateBadge() {
   const { enabled = true, cachedAircraft = [], ...settings } =
     await chrome.storage.local.get(['enabled', 'cachedAircraft', 'alerts', 'caughtAircraft', 'hideLadd']);
-  const count = enabled ? cachedAircraft.filter(ac => findMatchingAlert(ac, settings)).length : 0;
+  const count = enabled ? cachedAircraft.filter(ac => findMatchingAlerts(ac, settings).length > 0).length : 0;
   chrome.action.setBadgeText({ text: count > 0 ? String(count) : '' });
   chrome.action.setBadgeBackgroundColor({ color: '#0052cc' });
 }
@@ -231,8 +232,8 @@ async function runPoll() {
   let hasNewMatch = false;
 
   for (const ac of data.ac || []) {
-    const matchingAlert = findMatchingAlert(ac, { ...config, caughtAircraft });
-    if (!matchingAlert) continue;
+    const matches = findMatchingAlerts(ac, { ...config, caughtAircraft });
+    if (matches.length === 0) continue;
 
     const key = ac.hex;
     const isKnown = key in lastSeen;
@@ -247,7 +248,7 @@ async function runPoll() {
 
     const { notificationsEnabled = true, notifShow = {} } =
       await chrome.storage.local.get(['notificationsEnabled', 'notifShow']);
-    const show = Object.assign({ reg: false, type: true, alt: true, speed: true, route: true, dir: true }, notifShow);
+    const show = Object.assign({ reg: false, type: true, alt: true, speed: true, route: true, dir: true, match: true }, notifShow);
 
     if (notificationsEnabled) {
       // Registratie zit in het id, zodat de vangknop die nog kent als het
@@ -256,8 +257,8 @@ async function runPoll() {
       chrome.notifications.create(notifId, {
         type: 'basic',
         iconUrl: 'icons/icon128.png',
-        title:   buildTitle(ac, matchingAlert, show),
-        message: buildMessage(ac, config, show),
+        title:   buildTitle(ac, matches[0], show),
+        message: buildMessage(ac, config, show, matches),
         buttons: [{ title: '🗺️ View on map' }, { title: '🎯 Mark as caught' }]
       });
     }
@@ -286,7 +287,7 @@ async function runPoll() {
     if (notifHistory.length > historyLimit) notifHistory.splice(0, notifHistory.length - historyLimit);
     await chrome.storage.local.set({ notifHistory });
 
-    console.log(`[FlightAlert] New in range: ${ac.flight || ac.hex} for alert "${matchingAlert.label}"`);
+    console.log(`[FlightAlert] New in range: ${ac.flight || ac.hex} for ${describeAlerts(matches)}`);
   }
 
   if (hasNewMatch) await playConfiguredAlertSound();
@@ -352,7 +353,7 @@ function calculateBearing(userLat, userLon, acLat, acLon) {
   return directions[Math.round(angle / 45) % 8];
 }
 
-function buildMessage(ac, config, show = {}) {
+function buildMessage(ac, config, show = {}, matches = []) {
   const parts = [];
   const imperial = config.units === 'imperial';
 
@@ -383,7 +384,10 @@ function buildMessage(ac, config, show = {}) {
     parts.push(`from the ${bearing}`);
   }
 
-  return parts.join(' · ') || '—';
+  const lines = [];
+  if (parts.length > 0) lines.push(parts.join(' · '));
+  if (show.match !== false && matches.length > 0) lines.push(`Match: ${describeAlerts(matches)}`);
+  return lines.join('\n') || '—';
 }
 
 function kmToNM(km) {

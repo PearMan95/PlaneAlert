@@ -1,4 +1,6 @@
-// shared.js v1.3.1 — gedeelde logica tussen background.js en popup scripts
+// shared.js v1.4.0 — gedeelde logica tussen background.js en popup scripts
+// v1.4.0: matchingAlerts() en describeAlerts() toegevoegd, om te tonen waarop een vliegtuig matcht;
+//         typeLabels en flagLabels verplaatst uit alerts.js
 // v1.3.1: een alertwaarde die geen tekst is laat de poll niet meer mislukken
 // v1.3.0: alertsAfterCatch() toegevoegd, bepaalt welke alerts overblijven na een vangst
 // v1.2.0: isLadd() toegevoegd (verplaatst uit background.js), gebruikt door background.js en live.js
@@ -57,6 +59,47 @@ function matchesAlert(ac, alert) {
     default:
       return false;
   }
+}
+
+/**
+ * Geeft alle actieve alerts waarop een vliegtuig matcht.
+ * @param {object}   ac     - Vliegtuigobject van de airplanes.live API
+ * @param {object[]} alerts - Alle alerts
+ * @returns {object[]}
+ */
+function matchingAlerts(ac, alerts) {
+  return alerts.filter(alert => alert.active && matchesAlert(ac, alert));
+}
+
+// ─── LABELS ────────────────────────────────────────────────────────────────
+
+const typeLabels = {
+  registration: 'Registration',
+  flight:       'Flight no.',
+  type:         'Type',
+  airline:      'Airline',
+  icao:         'ICAO hex',
+  dbflag:       'DB Flag'
+};
+
+const flagLabels = {
+  military:    '🪖 Military',
+  interesting: '⭐ Interesting',
+  pia:         '🔒 PIA',
+  ladd:        '📵 LADD'
+};
+
+/**
+ * Beschrijft alerts als leesbare tekst, met de notitie erbij als die er is.
+ * Bijvoorbeeld: "Type: B744 (jumbo) · Airline: KLM"
+ * @param {object[]} alerts
+ * @returns {string}
+ */
+function describeAlerts(alerts) {
+  return alerts.map(({ type, value, note }) => {
+    const text = type === 'dbflag' ? (flagLabels[value.toLowerCase()] || value) : value;
+    return `${typeLabels[type] || type}: ${text}${note ? ` (${note})` : ''}`;
+  }).join(' · ');
 }
 
 // ─── ALERTS OPRUIMEN NA EEN VANGST ─────────────────────────────────────────

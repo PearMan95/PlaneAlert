@@ -1,5 +1,6 @@
-// settings.js v1.6.1 — injecteert Settings tab HTML en beheert alle instellingen
+// settings.js v1.7.0 — injecteert Settings tab HTML en beheert alle instellingen
 // showSaved() is beschikbaar via popup.js
+// v1.7.0: schakelaar "Matched alert" bij de inhoud van de melding (notifShow.match, default aan)
 // v1.6.1: backup import controleert elke waarde en toont weer een bevestiging, geluidsvoorbeeld
 //         speelt via background.js (eigen kopie van de tonen verwijderd), radius max. 460 km
 // v1.6.0: nieuwe "🎯 Catching" kaart met 'removeAlertOnCatch' (default uit),
@@ -125,6 +126,10 @@ function initSettingsTab() {
             <div class="notif-toggle-row">
               <span class="notif-toggle-label">Direction (from the west)</span>
               <button class="alert-toggle on" id="notifToggleDir"></button>
+            </div>
+            <div class="notif-toggle-row">
+              <span class="notif-toggle-label">Matched alert (Type: B744)</span>
+              <button class="alert-toggle on" id="notifToggleMatch"></button>
             </div>
           </div>
         </div>
@@ -564,21 +569,29 @@ async function initSettings() {
   document.getElementById('btnPreviewSound').addEventListener('click', previewSound);
 
   // Notificatie content builder
-  const defaultShow = { reg: false, type: true, alt: true, speed: true, route: true, dir: true };
+  const defaultShow = { reg: false, type: true, alt: true, speed: true, route: true, dir: true, match: true };
   const show = Object.assign({}, defaultShow, notifShow);
+
+  // Voorbeeldtekst voor de preview en de testmelding, zelfde opbouw als buildMessage() in background.js
+  function exampleMessage(s, u) {
+    const parts = [];
+    if (s.alt)   parts.push(u === 'imperial' ? '27900 ft' : '8500 m');
+    if (s.speed) parts.push(u === 'imperial' ? '459 kts'  : '850 km/h');
+    if (s.route) parts.push('AMS→JFK');
+    if (s.dir)   parts.push('from the west');
+    const lines = [];
+    if (parts.length > 0) lines.push(parts.join(' · '));
+    if (s.match) lines.push('Match: Type: B744');
+    return lines.join('\n');
+  }
 
   async function updateNotifPreview() {
     const { units: u = 'metric' } = await chrome.storage.local.get('units');
     const id    = show.reg ? 'PH-BXA' : 'KL1234';
     const type  = show.type ? ` (B744)` : '';
     const title = `✈️ ${id}${type} spotted!`;
-    const parts = [];
-    if (show.alt)   parts.push(u === 'imperial' ? '27900 ft' : '8500 m');
-    if (show.speed) parts.push(u === 'imperial' ? '459 kts'  : '850 km/h');
-    if (show.route) parts.push('AMS→JFK');
-    if (show.dir)   parts.push('from the west');
     document.getElementById('previewTitle').textContent = title;
-    document.getElementById('previewBody').textContent  = parts.length ? parts.join(' · ') : '(no details)';
+    document.getElementById('previewBody').textContent  = exampleMessage(show, u) || '(no details)';
   }
 
   function makeNotifToggle(id, key) {
@@ -599,6 +612,7 @@ async function initSettings() {
   makeNotifToggle('notifToggleSpeed', 'speed');
   makeNotifToggle('notifToggleRoute', 'route');
   makeNotifToggle('notifToggleDir',   'dir');
+  makeNotifToggle('notifToggleMatch', 'match');
   updateNotifPreview();
 
   // ── Startup tab ──────────────────────────────────────────────────────────
@@ -719,17 +733,12 @@ async function initSettings() {
     const { notifShow: ns, units: u = 'metric' } =
       await chrome.storage.local.get(['notifShow', 'units']);
     const s = Object.assign({}, defaultShow, ns);
-    const parts = [];
-    if (s.alt)   parts.push(u === 'imperial' ? '27900 ft' : '8500 m');
-    if (s.speed) parts.push(u === 'imperial' ? '459 kts'  : '850 km/h');
-    if (s.route) parts.push('AMS→JFK');
-    if (s.dir)   parts.push('from the west');
 
     chrome.notifications.create(`test_${Date.now()}`, {
       type:    'basic',
       iconUrl: '../icons/icon128.png',
       title:   `✈️ ${s.reg ? 'PH-TEST' : 'PHTEST1'}${s.type ? ' (B744)' : ''} spotted!`,
-      message: parts.join(' · ') || '—',
+      message: exampleMessage(s, u) || '—',
       buttons: [{ title: '🗺️ View on map' }]
     });
 
