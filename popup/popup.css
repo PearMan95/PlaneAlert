@@ -533,6 +533,7 @@ input::placeholder { color: #3a4560; }
 
 .ac-flight   { font-family: 'Space Mono', monospace; font-size: 12px; color: var(--text); font-weight: 700; }
 .ac-detail   { font-size: 10px; color: var(--muted); margin-top: 2px; }
+.ac-match-reason { font-size: 10px; color: #4ade80; margin-top: 2px; overflow-wrap: anywhere; }
 .ac-altitude { font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted); text-align: right; }
 .ac-distance { font-family: 'Space Mono', monospace; font-size: 10px; color: var(--muted-dark); margin-top: 2px; }
 .ac-chevron  { font-size: 8px; color: var(--muted-dark); flex-shrink: 0; }
@@ -862,7 +863,7 @@ input::placeholder { color: #3a4560; }
   font-size: 10px;
   color: var(--subtext);
   line-height: 1.5;
-  white-space: nowrap;
+  white-space: pre;
   overflow: hidden;
   text-overflow: ellipsis;
 }

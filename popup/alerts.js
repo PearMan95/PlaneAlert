@@ -1,4 +1,5 @@
-// alerts.js v1.1.1 — injecteert Alerts tab HTML en beheert alert logica
+// alerts.js v1.1.2 — injecteert Alerts tab HTML en beheert alert logica
+// v1.1.2: typeLabels en flagLabels verplaatst naar shared.js
 // v1.1.1: Escape annuleert een notitie nu echt, een alert die al bestaat geeft zichtbare feedback
 //         (voor alle types), voorbeeld vluchtnummer is nu de callsign die de API gebruikt
 
@@ -36,23 +37,7 @@ function initAlertsTab() {
   setupAlertsEvents();
 }
 
-// ─── LABELS ────────────────────────────────────────────────────────────────
-
-const typeLabels = {
-  registration: 'Registration',
-  flight:       'Flight no.',
-  type:         'Type',
-  airline:      'Airline',
-  icao:         'ICAO hex',
-  dbflag:       'DB Flag'
-};
-
-const flagLabels = {
-  military:    '🪖 Military',
-  interesting: '⭐ Interesting',
-  pia:         '🔒 PIA',
-  ladd:        '📵 LADD'
-};
+// ─── PLACEHOLDERS ────────────────────────────────────────────────────────────
 
 const placeholders = {
   registration: 'e.g. PH-BXA',
