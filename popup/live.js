@@ -1,4 +1,5 @@
-// live.js v1.7.0 — injecteert Live tab HTML en beheert vliegtuigenlijst, filters, detail dropdown
+// live.js v1.8.0 — injecteert Live tab HTML en beheert vliegtuigenlijst, filters, detail dropdown
+// v1.8.0: toont bij een match op welke alerts het vliegtuig matcht
 // v1.7.0: mislukt verversen toont altijd een foutmelding, ook als er nog oude data staat
 // v1.6.1: geen dubbele rijen meer als renders elkaar overlappen, auto-refresh start niet meer
 //         buiten de Live tab en gaat door na een mislukte eerste poll, onbekende hoogte
@@ -291,8 +292,6 @@ function setupLiveEvents() {
 async function createBellBtn(type, value) {
   if (!value) return null;
 
-  const typeLabels = { registration: 'Registration', type: 'Type' };
-
   const btn = document.createElement('button');
   btn.className = 'detail-bell-btn';
   btn.title     = `Toggle alert for ${value}`;
@@ -362,10 +361,14 @@ async function renderAircraftList() {
     return (caughtAircraft || []).includes(ac.hex);
   }
 
+  function getMatches(ac) {
+    if (isCaught(ac)) return [];
+    if (hideLadd && isLadd(ac)) return [];
+    return matchingAlerts(ac, alerts);
+  }
+
   function isMatch(ac) {
-    if (isCaught(ac)) return false;
-    if (hideLadd && isLadd(ac)) return false;
-    return alerts.some(alert => alert.active && matchesAlert(ac, alert));
+    return getMatches(ac).length > 0;
   }
 
   // "In range" en "Airborne" tiles tonen altijd de volledige, ongefilterde data.
@@ -423,7 +426,8 @@ async function renderAircraftList() {
   // Eerst los opbouwen en dan in één keer plaatsen
   const rows = document.createDocumentFragment();
   for (const ac of aircraft) {
-    const match    = isMatch(ac);
+    const matches  = getMatches(ac);
+    const match    = matches.length > 0;
     const caught   = isCaught(ac);
     const flight   = showReg
       ? (ac.r || ac.flight?.trim() || ac.hex || '???')
@@ -467,6 +471,12 @@ async function renderAircraftList() {
     detailDiv.textContent = route;
 
     leftDiv.appendChild(flightDiv);
+    if (match) {
+      const reasonDiv = document.createElement('div');
+      reasonDiv.className = 'ac-match-reason';
+      reasonDiv.textContent = describeAlerts(matches);
+      leftDiv.appendChild(reasonDiv);
+    }
     leftDiv.appendChild(detailDiv);
 
     if (dist) {
