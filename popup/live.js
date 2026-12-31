@@ -1,4 +1,6 @@
-// live.js v1.8.0 — injecteert Live tab HTML en beheert vliegtuigenlijst, filters, detail dropdown
+// live.js v1.9.0 — injecteert Live tab HTML en beheert vliegtuigenlijst, filters, detail dropdown
+// v1.9.0: zoeken werkt ook op vliegtuigtype en op registratie zonder streepje;
+//         vangen loopt via catchAircraft() in shared.js
 // v1.8.0: toont bij een match op welke alerts het vliegtuig matcht
 // v1.7.0: mislukt verversen toont altijd een foutmelding, ook als er nog oude data staat
 // v1.6.1: geen dubbele rijen meer als renders elkaar overlappen, auto-refresh start niet meer
@@ -53,7 +55,7 @@ function initLiveTab() {
         </div>
       </div>
       <div class="control-row">
-        <input type="text" id="liveSearch" class="live-search" placeholder="Search callsign or registration…">
+        <input type="text" id="liveSearch" class="live-search" placeholder="Search callsign, registration or type…">
       </div>
       <div class="control-row" id="altFilterRow">
         <label class="alt-label">Min. altitude</label>
@@ -128,15 +130,6 @@ function stopAutoRefresh() {
   if (autoRefreshCountdown) { clearTimeout(autoRefreshCountdown); autoRefreshCountdown = null; }
   const el = document.getElementById('autoRefreshCountdown');
   if (el) el.textContent = '';
-}
-
-// ─── HELPERS ───────────────────────────────────────────────────────────────
-
-function buildCaughtLabel(ac) {
-  const callsign = ac.flight?.trim() || '';
-  const reg      = ac.r || '';
-  if (callsign && reg && callsign !== reg) return `${callsign} (${reg})`;
-  return callsign || reg || ac.hex || '???';
 }
 
 // ─── UNIT CONVERSIE ────────────────────────────────────────────────────────
@@ -299,7 +292,7 @@ async function createBellBtn(type, value) {
   async function syncState() {
     const { alerts = [] } = await chrome.storage.local.get('alerts');
     const exists = alerts.some(
-      a => a.type === type && a.value.toUpperCase() === value.toUpperCase()
+      a => alertKey(a.type, a.value) === alertKey(type, value)
     );
     btn.textContent    = exists ? '🔔' : '🔕';
     btn.dataset.active = exists ? '1' : '';
@@ -312,7 +305,7 @@ async function createBellBtn(type, value) {
     e.stopPropagation();
     const { alerts = [] } = await chrome.storage.local.get('alerts');
     const idx = alerts.findIndex(
-      a => a.type === type && a.value.toUpperCase() === value.toUpperCase()
+      a => alertKey(a.type, a.value) === alertKey(type, value)
     );
 
     if (idx === -1) {
@@ -383,7 +376,8 @@ async function renderAircraftList() {
     aircraft = aircraft.filter(ac => {
       const flight = (ac.flight || '').toUpperCase().trim();
       const reg    = (ac.r     || '').toUpperCase().trim();
-      return flight.includes(searchQuery) || reg.includes(searchQuery);
+      const type   = (ac.t     || '').toUpperCase().trim();
+      return [flight, reg, normalizeRegistration(reg), type].some(text => text.includes(searchQuery));
     });
   }
   if (minAltitude > 0) {
@@ -548,10 +542,8 @@ async function renderAircraftList() {
 // ─── DROPDOWN CONTENT ──────────────────────────────────────────────────────
 
 // Storage reads samengevoegd tot één call bovenaan de functie.
-// De catch-knop hergebruikt dezelfde data en doet geen losse get meer.
 async function buildDropdownContent(dropdown, ac, units) {
-  const { caughtAircraft: caughtList = [], caughtAircraftLabels: labels = {} } =
-    await chrome.storage.local.get(['caughtAircraft', 'caughtAircraftLabels']);
+  const { caughtAircraft: caughtList = [] } = await chrome.storage.local.get('caughtAircraft');
 
   const cellDefs = [
     { label: 'Registration', val: ac.r || '—',    bell: { type: 'registration', value: ac.r } },
@@ -610,24 +602,10 @@ async function buildDropdownContent(dropdown, ac, units) {
 
   catchBtn.addEventListener('click', async (e) => {
     e.stopPropagation();
-    const { caughtAircraft: current = [], caughtAircraftLabels: currentLabels = {}, alerts = [], removeAlertOnCatch = false } =
-      await chrome.storage.local.get(['caughtAircraft', 'caughtAircraftLabels', 'alerts', 'removeAlertOnCatch']);
-    const update = { caughtAircraft: current, caughtAircraftLabels: currentLabels };
-    const idx = current.indexOf(ac.hex);
-    if (idx === -1) {
-      current.push(ac.hex);
-      currentLabels[ac.hex] = buildCaughtLabel(ac);
-      if (removeAlertOnCatch) {
-        const remaining = alertsAfterCatch(alerts, ac);
-        if (remaining.length < alerts.length) update.alerts = remaining;
-      }
-    } else {
-      current.splice(idx, 1);
-      delete currentLabels[ac.hex];
-    }
-    await chrome.storage.local.set(update);
-    if (update.alerts) {
-      renderAlerts(update.alerts);
+    if (isCaughtNow) {
+      await releaseAircraft(ac.hex);
+    } else if (await catchAircraft(ac)) {
+      renderAlerts();
       showSaved('Caught, alert removed');
     }
     currentDetailHex = null;

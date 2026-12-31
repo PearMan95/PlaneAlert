@@ -10,13 +10,13 @@ A Chrome extension that notifies you when a tracked aircraft enters your radius 
 
 ## Features
 
-- **Custom alerts** — track aircraft by registration, flight number, aircraft type, airline, ICAO hex address, or category (military, interesting, PIA, LADD)
-- **Desktop notifications** — get notified the moment a match enters your radius, with configurable content (altitude, speed, route, direction, matched alert). Notifications persist in your OS notification centre.
-- **Catch aircraft** — mark an aircraft as caught directly from the notification or the Live tab detail panel. Caught aircraft won't trigger future notifications. Manage your caught list in the History tab. Optionally, catching an aircraft also removes the registration or ICAO hex alert for exactly that aircraft (Settings → Catching, off by default).
+- **Custom alerts** — track aircraft by registration, flight number, aircraft type, airline, ICAO hex address, or category (military, interesting, PIA, LADD). Add several at once by separating them with commas, and get a hint when a code will probably never match
+- **Desktop notifications** — get notified the moment a match enters your radius, with configurable content (altitude, speed, route, direction, matched alert). Click a notification to open the aircraft on the map. Notifications persist in your OS notification centre.
+- **Catch aircraft** — mark an aircraft as caught directly from the notification, the Live tab detail panel or the History tab. Caught aircraft won't trigger future notifications. Manage your caught list in the History tab. Optionally, catching an aircraft also removes the registration or ICAO hex alert for exactly that aircraft (Settings → Catching, off by default).
 - **Alert sound** — choose from Ping, Radar, Alert or Chime with adjustable volume (soft, medium, loud)
 - **Live tab** — see all aircraft in your radius in real time, with sorting and filtering options. Matches show which of your alerts they match
 - **Detail dropdown** — click any aircraft to expand its details inline: registration, type, altitude, speed, route, squawk and heading. Use the 🔔/🔕 bell buttons to toggle alerts for that registration or type directly from the dropdown.
-- **Notification history** — a log of every triggered alert with callsign, time and flight details. Keeps the last 50, 100 (default), 200 or 500 entries.
+- **Notification history** — a log of every triggered alert with callsign, time, flight details and the alert it matched. Keeps the last 50, 100 (default), 200 or 500 entries.
 - **Statistics** — total notifications, first detection, and your most seen aircraft types and airlines, in the History tab
 - **Settings** — organised into collapsible cards: Location, Units (including 12-hour or 24-hour time), Notifications, Catching, Sound, Startup tab, History, and Backup
 - **Startup tab** — choose which tab opens on launch, or always return to the last tab you were on
@@ -51,7 +51,7 @@ Click **Load unpacked** and select the `PlaneAlert/` folder (the one containing 
 
 **5. Set your location**
 
-Open the extension, go to `⚙️ Settings` and click `📍 Detect` to set your location. Then add your first alert in the `🔔 Alerts` tab.
+Open the extension, go to `⚙️ Settings` and click `📍 Detect` to set your location, or paste your coordinates. Then add your first alert in the `🔔 Alerts` tab.
 
 ---
 

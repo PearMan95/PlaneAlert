@@ -1,4 +1,6 @@
-// history.js v1.3.0 — injecteert History tab HTML en beheert notificatiegeschiedenis
+// history.js v1.4.0 — injecteert History tab HTML en beheert notificatiegeschiedenis
+// v1.4.0: vangen en vrijgeven vanuit de geschiedenis, toont waarop het vliegtuig matchte,
+//         "Clear" vraagt om bevestiging en de lijst werkt zichzelf bij
 // v1.3.0: schakelaar bij "Reset statistics" om ook de eerste detectie te wissen (standaard uit)
 // v1.2.3: labels in de statistieken worden ge-escaped (komen uit de API of een backup)
 // v1.2.2: tijdweergave in loadHistory() gebruikt nu 'timeFormat' uit storage (12h/24h),
@@ -56,9 +58,14 @@ function initHistoryTab() {
 // ─── EVENTS ────────────────────────────────────────────────────────────────
 
 function setupHistoryEvents() {
-  document.getElementById('btnClearHistory').addEventListener('click', async () => {
-    await chrome.storage.local.set({ notifHistory: [] });
-    loadHistory();
+  confirmClick(document.getElementById('btnClearHistory'), () =>
+    chrome.storage.local.set({ notifHistory: [] }), 'Sure?');
+
+  // Houdt beide lijsten gelijk, ook als er een melding binnenkomt terwijl de popup open staat
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local' || currentTab !== 'history') return;
+    if (changes.notifHistory || changes.caughtAircraft) loadHistory();
+    if (changes.caughtAircraft) renderCaughtList();
   });
 
   document.getElementById('btnToggleCaught').addEventListener('click', () => {
@@ -70,30 +77,8 @@ function setupHistoryEvents() {
     if (!isOpen) renderCaughtList();
   });
 
-  document.getElementById('btnClearCaught').addEventListener('click', async () => {
-    const btn = document.getElementById('btnClearCaught');
-    if (btn.dataset.confirm !== '1') {
-      btn.dataset.confirm = '1';
-      btn.textContent = 'Sure? Click again to confirm';
-      btn.style.color = '#ef4444';
-      btn.style.borderColor = '#ef4444';
-      setTimeout(() => {
-        if (btn.dataset.confirm === '1') {
-          btn.dataset.confirm = '';
-          btn.textContent = 'Release all';
-          btn.style.color = '';
-          btn.style.borderColor = '';
-        }
-      }, 2500);
-      return;
-    }
-    btn.dataset.confirm = '';
-    btn.textContent = 'Release all';
-    btn.style.color = '';
-    btn.style.borderColor = '';
-    await chrome.storage.local.set({ caughtAircraft: [], caughtAircraftLabels: {} });
-    renderCaughtList();
-  });
+  confirmClick(document.getElementById('btnClearCaught'), () =>
+    chrome.storage.local.set({ caughtAircraft: [], caughtAircraftLabels: {} }));
 
   document.getElementById('btnToggleStats').addEventListener('click', () => {
     const panel   = document.getElementById('statsPanel');
@@ -107,30 +92,12 @@ function setupHistoryEvents() {
   const toggleFirstDetection = document.getElementById('toggleResetFirstDetection');
   toggleFirstDetection.addEventListener('click', () => toggleFirstDetection.classList.toggle('on'));
 
-  document.getElementById('btnResetStats').addEventListener('click', async () => {
-    const btn = document.getElementById('btnResetStats');
-    if (btn.dataset.confirm !== '1') {
-      btn.dataset.confirm = '1';
-      btn.textContent = 'Sure? Click again to confirm';
-      btn.style.color = '#ef4444';
-      btn.style.borderColor = '#ef4444';
-      setTimeout(() => {
-        btn.dataset.confirm = '';
-        btn.textContent = 'Reset statistics';
-        btn.style.color = '';
-        btn.style.borderColor = '';
-      }, 2500);
-      return;
-    }
+  confirmClick(document.getElementById('btnResetStats'), async () => {
     const keys = ['statsTotalCount', 'statsTypeCounts', 'statsAirlineCounts'];
     if (toggleFirstDetection.classList.contains('on')) keys.push('statsFirstDetection');
     await chrome.storage.local.remove(keys);
     // Weer uit, zodat een volgende reset de datum niet per ongeluk meeneemt
     toggleFirstDetection.classList.remove('on');
-    btn.dataset.confirm = '';
-    btn.textContent = 'Reset statistics';
-    btn.style.color = '';
-    btn.style.borderColor = '';
     renderStats();
   });
 }
@@ -247,16 +214,7 @@ async function renderCaughtList() {
     row.appendChild(infoDiv);
     row.appendChild(releaseBtn);
 
-    releaseBtn.addEventListener('click', async () => {
-      const { caughtAircraft: current = [], caughtAircraftLabels: labels = {} } =
-        await chrome.storage.local.get(['caughtAircraft', 'caughtAircraftLabels']);
-      delete labels[hex];
-      await chrome.storage.local.set({
-        caughtAircraft: current.filter(h => h !== hex),
-        caughtAircraftLabels: labels
-      });
-      renderCaughtList();
-    });
+    releaseBtn.addEventListener('click', () => releaseAircraft(hex));
     list.appendChild(row);
   });
 }
@@ -264,8 +222,8 @@ async function renderCaughtList() {
 // ─── LADEN ─────────────────────────────────────────────────────────────────
 
 async function loadHistory() {
-  const { notifHistory = [], timeFormat = '24h' } =
-    await chrome.storage.local.get(['notifHistory', 'timeFormat']);
+  const { notifHistory = [], timeFormat = '24h', caughtAircraft = [] } =
+    await chrome.storage.local.get(['notifHistory', 'timeFormat', 'caughtAircraft']);
   const hour12 = timeFormat === '12h';
   const list = document.getElementById('historyList');
 
@@ -301,9 +259,35 @@ async function loadHistory() {
     detailDiv.textContent = entry.detail;
 
     item.appendChild(topRow);
-    item.appendChild(detailDiv);
+    if (entry.match) {
+      const matchDiv = document.createElement('div');
+      matchDiv.className = 'ac-match-reason';
+      matchDiv.textContent = entry.match;
+      item.appendChild(matchDiv);
+    }
+
+    const bottomRow = document.createElement('div');
+    bottomRow.className = 'history-item-bottom';
+    bottomRow.appendChild(detailDiv);
+    item.appendChild(bottomRow);
 
     if (entry.hex) {
+      const caught   = caughtAircraft.includes(entry.hex);
+      const catchBtn = document.createElement('button');
+      catchBtn.className   = `history-catch-btn${caught ? ' caught' : ''}`;
+      catchBtn.textContent = caught ? '🎯 Caught' : '🎯 Catch';
+      catchBtn.title       = caught ? 'Click to release this aircraft' : 'No more notifications for this aircraft';
+      catchBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (caught) {
+          await releaseAircraft(entry.hex);
+        } else if (await catchAircraft({ hex: entry.hex, flight: entry.callsign, r: entry.reg })) {
+          renderAlerts();
+          showSaved('Caught, alert removed');
+        }
+      });
+      bottomRow.appendChild(catchBtn);
+
       item.style.cursor = 'pointer';
       item.title = 'Open on map';
       item.addEventListener('click', () => {
